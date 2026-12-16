@@ -21,9 +21,11 @@ Relative comparisons are more trustworthy than absolute MPG.
    installing py.exe", and leave "Add python.exe to PATH" unticked.
 2. In GitHub Desktop: Fetch origin, then Pull.
 3. Double-click `run.bat` in the repository folder. The first run builds a private
-   environment in `.venv` (a few minutes, kept out of Git); later runs start at once.
-   Packages are reinstalled automatically when `requirements.txt` changes.
-4. Results print in the window; CSV files go to `out/`.
+   environment in `.venv` (a few minutes, kept out of Git) and shows progress in a
+   command window. After that the command window closes at once and the results open
+   in their own window. Packages are reinstalled automatically when `requirements.txt` changes.
+4. CSV files go to `out/`. Errors are shown in the results window and saved to
+   `out/last_error.txt`. `run.bat --console` runs in the command window instead.
 
 The GitHub Actions build of `mpg-workbench.exe` remains as a fallback
 (Actions tab, latest run, artifact `mpg-workbench-windows`).

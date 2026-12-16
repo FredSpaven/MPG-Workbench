@@ -22,7 +22,10 @@ jobs:
         run: python run_workbench.py
       - name: Smoke test (run.bat, fresh venv)
         shell: cmd
-        run: echo.| run.bat
+        run: run.bat --console
+      - name: Smoke test (results window imports)
+        shell: cmd
+        run: .venv\Scripts\python.exe -c "import tkinter, run_gui; print('gui ok')"
       - name: Build exe
         run: >
           pyinstaller --onefile --name mpg-workbench

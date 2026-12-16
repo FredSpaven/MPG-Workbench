@@ -1,7 +1,9 @@
 @echo off
 rem MPG Workbench: double-click to run from source.
-rem First run makes a private Python environment in .venv (a few minutes);
-rem later runs start straight away. Your other Python installs are untouched.
+rem First run makes a private Python environment in .venv (a few minutes) and
+rem shows its progress here; after that this window closes straight away and
+rem the results open in their own window. Other Python installs are untouched.
+rem   run.bat --console   runs in this window instead (used by the build check)
 setlocal
 cd /d "%~dp0"
 
@@ -38,9 +40,11 @@ if errorlevel 1 (
     copy /y requirements.txt ".venv\requirements.done" >nul
 )
 
-".venv\Scripts\python.exe" run_workbench.py %*
-echo.
-pause
+if /i "%~1"=="--console" (
+    ".venv\Scripts\python.exe" run_workbench.py
+    exit /b %errorlevel%
+)
+start "" ".venv\Scripts\pythonw.exe" run_gui.py %*
 exit /b 0
 
 :fail
