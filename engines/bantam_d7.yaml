@@ -1,0 +1,27 @@
+name: "BSA Bantam D7 175 two-stroke"
+cycle: 2s
+n_cyl: 1
+bore_mm: 61.5
+stroke_mm: 58.0
+rod_mm: 110.0            # ASSUMED
+cr: 7.4                  # factory manual
+rated_rpm: 5000
+ports:                   # ALL ASSUMED: typical mild road two-stroke, no published stock figures found
+  exhaust_open_atdc: 100 # exhaust duration 160 deg
+  transfer_open_atdc: 122 # transfer duration 116 deg
+  inlet_half_dur: 62     # inlet duration 124 deg, piston port
+  exhaust_width_frac: 0.55
+  transfer_width_frac: 0.75
+  inlet_width_frac: 0.50
+  inlet_height_mm: 22
+  crankcase_cr: 1.35
+  cd_port: 0.65
+  short_circuit: 0.20
+head_area_factor: 1.2
+wall_T_K: 480
+intake_heating_K: 25
+combustion: {burn_deg: 55, wiebe_a: 5.0, wiebe_m: 2.0, ca50_atdc: 10}
+friction: {A: 0.25, B: 0.004, C: 0.04, Q: 0.0}
+exhaust: {dp_rated_bar: 0.08}
+carb: {type: amal_monobloc, bore_mm: 22.2, n_cyl_fed: 1, duty: 0.35}
+target: {power_kw: 5.52, rpm: 5000, note: "7.4 bhp (Wikipedia); 5000 rpm ASSUMED"}

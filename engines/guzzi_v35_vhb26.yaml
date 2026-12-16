@@ -1,0 +1,29 @@
+name: "Moto Guzzi V35 Mk2, twin Dell'Orto VHB 26"
+cycle: 4s
+n_cyl: 2
+bore_mm: 66.0
+stroke_mm: 50.6
+rod_mm: 110.0            # ASSUMED
+cr: 10.5                 # sources say 10.1, 10.5 or 10.8
+rated_rpm: 8100
+valves:
+  inlet_d_mm: 30.0       # ASSUMED (not published)
+  exhaust_d_mm: 27.4     # Officine08 part listing
+  inlet_lift_mm: 7.5     # ASSUMED
+  exhaust_lift_mm: 7.0   # ASSUMED
+  io_btdc: 18            # factory manual, at 1 mm check clearance
+  ic_abdc: 50
+  eo_bbdc: 53
+  ec_atdc: 15
+  widen_deg: 8           # widen check-clearance timings to zero-lift events
+  cd_inlet: 0.65
+  cd_exhaust: 0.70
+head_area_factor: 1.15
+wall_T_K: 450
+intake_heating_K: 20
+combustion: {burn_deg: 45, wiebe_a: 5.0, wiebe_m: 2.0, ca50_atdc: 8}
+friction: {A: 0.35, B: 0.006, C: 0.05, Q: 0.001}   # Chen-Flynn, bar and m/s
+exhaust: {dp_rated_bar: 0.08}
+intake: {runner_len_mm: 320, runner_d_mm: 28, loss_k: 1.0}   # carb + manifold + port; length fitted so peak power falls near 8100 rpm
+carb: {type: dellorto_vhb, bore_mm: 26, n_cyl_fed: 1, duty: 0.35}
+target: {power_kw: 25.7, rpm: 8100, note: "35 CV @ 8100 (moto-data, RealClassic); standard not stated"}

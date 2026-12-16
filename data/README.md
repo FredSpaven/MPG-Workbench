@@ -1,0 +1,5 @@
+wmtc_class3-2.csv: WMTC stage 2 speed trace, class 3-2 (vmax >= 140 km/h), parts 1-3, 1 s steps.
+Source: Commission Delegated Regulation (EU) No 134/2014, Annex II Appendix 6, Tables Ap6-7 to Ap6-10
+(part 1, classes 2-2 and 3), Ap6-15 to Ap6-18 (part 2, classes 2-2 and 3), Ap6-23 to Ap6-26 (part 3, class 3-2).
+Text taken from github.com/legalize-dev/legalize-eu (eu/d0/32014R0134.md) and parsed with parse_wmtc.py.
+Distances 4.07 / 9.11 / 15.74 km; maxima 60.0 / 94.9 / 125.3 km/h. Weighting for class 3: 0.25 / 0.50 / 0.25.

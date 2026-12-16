@@ -1,0 +1,28 @@
+name: "BSA Sunbeam B2 250 OHV twin"
+cycle: 4s
+n_cyl: 2
+bore_mm: 56.0
+stroke_mm: 50.6
+rod_mm: 100.0            # ASSUMED
+cr: 6.5                  # Moto Collection (single source)
+rated_rpm: 5500
+valves:                  # ALL ASSUMED (not published)
+  inlet_d_mm: 25.0
+  exhaust_d_mm: 22.0
+  inlet_lift_mm: 6.0
+  exhaust_lift_mm: 5.5
+  io_btdc: 20
+  ic_abdc: 55
+  eo_bbdc: 55
+  ec_atdc: 20
+  cd_inlet: 0.65
+  cd_exhaust: 0.70
+head_area_factor: 1.15
+wall_T_K: 450
+intake_heating_K: 25
+combustion: {burn_deg: 48, wiebe_a: 5.0, wiebe_m: 2.0, ca50_atdc: 8}
+friction: {A: 0.45, B: 0.006, C: 0.05, Q: 0.001}   # higher A: cooling fan and gear primary
+exhaust: {dp_rated_bar: 0.08}
+intake: {runner_len_mm: 300, runner_d_mm: 20, loss_k: 1.2}   # ASSUMED
+carb: {type: zenith_fixed, bore_mm: 16, n_cyl_fed: 2, duty: 0.65, manifold_k: 1.0, manifold_d_mm: 20}
+target: {power_kw: 7.46, rpm: 5500, note: "10 hp @ 5500 (Moto Collection)"}
