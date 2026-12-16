@@ -53,6 +53,11 @@ class Engine:
 
     def fmep(self, pmax, rpm):
         f = self.d["friction"]
+        if f.get("model") == "sandoval_heywood":
+            from .friction import fmep_pa
+            g = dict(f["geometry"], B=self.B * 1000, S=self.S * 1000, n_cyl=self.n_cyl, cr=self.cr)
+            pr = getattr(self, "_p_ratio", 1.0)
+            return fmep_pa(g, rpm, pr, f.get("visc_ratio", 1.0)) * self.cal["fric_scale"] * self.visc_factor
         sp = 2.0 * self.S * rpm / 60.0
         fm_bar = (f["A"] + f.get("B", 0.006) * pmax / 1e5 + f["C"] * sp + f.get("Q", 0.0) * sp ** 2)
         return fm_bar * 1e5 * self.cal["fric_scale"] * self.visc_factor
@@ -212,6 +217,7 @@ class Engine:
             phi = phi_new
         self._phi_last = phi
         imep = r[0]
+        self._p_ratio = r[10] / self.p_amb
         fm = self.fmep(r[3], rpm)
         bmep = imep - fm
         torque = bmep * self.vd / (4.0 * math.pi)
@@ -223,7 +229,7 @@ class Engine:
                     pmax=r[3], xres=r[6], air_trapped=r[4] * cyc_s * self.n_cyl,
                     vol_eff=r[7] / (RHO_AMB * self.vd_cyl * (1 + phi / 14.6)),
                     pmep=r[2], backflow=r[11], pilot_share=r[12],
-                    q_wall=r[8] * fuel * K.LHV,
+                    q_wall=r[8] * fuel * K.LHV * K.eta_comb(phi),   # r[8] is a share of released heat
                     p_fric=fm * self.vd * rpm / 120.0)
 
     def load_grid(self):

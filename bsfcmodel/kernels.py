@@ -15,11 +15,13 @@ AFR_ST = 14.6         # stoichiometric air/fuel ratio by mass
 
 @njit(cache=True)
 def gamma_of(T):
-    # effective gamma of unburned / burned mixture; the low floor stands in
-    # for dissociation in a single-zone model
-    g = 1.392 - 8.13e-5 * (T - 300.0)
-    if g < 1.20:
-        g = 1.20
+    # single-zone gamma(T), Gatowski et al. (SAE 841359) nominal: 1.3678 at
+    # 300 K, -8.13e-5 per K (Klein and Eriksson, Linkoping 2004, give these
+    # as the nominal values). An earlier version had 1.392 at 300 K, which
+    # overstated efficiency by about 6%.
+    g = 1.3678 - 8.13e-5 * (T - 300.0)
+    if g < 1.15:
+        g = 1.15
     return g
 
 
