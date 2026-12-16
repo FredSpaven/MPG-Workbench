@@ -57,6 +57,8 @@ class FuelMap:
         self.tq = np.array([r["torque"] for r in rows]).reshape(-1, nf)
         self.fuel = np.array([r["fuel"] for r in rows]).reshape(-1, nf)
         self.phi = np.array([r["phi"] for r in rows]).reshape(-1, nf)
+        # heat into the metal (gas-side + friction), for the thermal model
+        self.heat = np.array([r.get("q_wall", 0.0) + r.get("p_fric", 0.0) for r in rows]).reshape(-1, nf)
         self.loads = np.array(fracs, float)
         # interpolation needs torque rising with load in each rpm row; where the
         # model gives a dip (e.g. a lean pocket), keep the lower-load point
@@ -71,9 +73,12 @@ class FuelMap:
                             for i in range(len(self.rpms)) for j in range(nf)
                             if self.phi[i, j] < 1.0 and self.tq[i, j] > 0.0]
         if getattr(engine, "s_idle", None) is not None:
-            self.idle_fuel = engine.point(idle_rpm, engine.s_idle)["fuel"]
+            ri = engine.point(idle_rpm, engine.s_idle)
+            self.idle_fuel = ri["fuel"]
+            self.idle_heat = ri.get("q_wall", 0.0) + ri.get("p_fric", 0.0)
         else:
             self.idle_fuel = float(np.interp(idle_rpm, self.rpms, self.fuel_closed))
+            self.idle_heat = float(np.interp(idle_rpm, self.rpms, self.heat[:, 0]))
 
     def _row(self, rpm):
         return float(np.interp(rpm, self.rpms, np.arange(len(self.rpms))))
@@ -81,11 +86,12 @@ class FuelMap:
     def max_torque(self, rpm):
         return float(np.interp(rpm, self.rpms, self.tq_max))
 
-    def rate(self, rpm, torque):
+    def rate(self, rpm, torque, arr=None):
+        arr = self.fuel if arr is None else arr
         x = self._row(rpm); i = int(min(math.floor(x), len(self.rpms) - 2)); w = x - i
         vals = []
         for k in (i, i + 1):
-            tq, fu = self.tq[k], self.fuel[k]
+            tq, fu = self.tq[k], arr[k]
             if torque <= tq[0]:
                 vals.append(fu[0])            # overrun or below lightest map load
             else:
@@ -103,10 +109,12 @@ def run_cycle(fmap, veh, trace, shift_rpm=None, launch_rpm=None, margin=0.85,
     v = trace / 3.6
     a = np.gradient(v)
     fuel = 0.0; dist = 0.0; missed = 0; gear_time = np.zeros(len(veh.ratios) + 1)
+    heat = 0.0
     for vi, ai in zip(v, a):
         dist += vi
         if vi < 0.1:
             fuel += fmap.idle_fuel; gear_time[0] += 1
+            heat += fmap.idle_heat
             continue
         f_wheel = veh.mass * G * veh.crr + 0.5 * veh.rho_air * veh.cda * vi * vi + veh.mass * inertia_factor * ai
         p_wheel = f_wheel * vi
@@ -131,12 +139,13 @@ def run_cycle(fmap, veh, trace, shift_rpm=None, launch_rpm=None, margin=0.85,
             missed += 1
         gear_time[g] += 1
         fuel += fmap.rate(n, tq)
+        heat += fmap.rate(n, tq, fmap.heat)
     litres = fuel / RHO_FUEL
     km = dist / 1000.0
     l100 = litres / km * 100 if km > 0 else float("nan")
     mpg = 100.0 / l100 / KM_PER_MILE * L_PER_IMP_GAL
     return dict(km=km, litres=litres, l100km=l100, mpg=mpg, missed_s=missed,
-                gear_time_s=gear_time.tolist())
+                gear_time_s=gear_time.tolist(), mean_heat_W=heat / len(v))
 
 
 def wmtc(fmap, veh, trace=None, **kw):
@@ -146,3 +155,37 @@ def wmtc(fmap, veh, trace=None, **kw):
     l100 = sum(WMTC_WEIGHTS[p] * parts[p]["l100km"] for p in parts)
     mpg = 100.0 / l100 / KM_PER_MILE * L_PER_IMP_GAL
     return dict(parts=parts, l100km=l100, mpg=mpg)
+
+
+def wmtc_thermal(engine, veh, thermal, trace=None, metal_grid=(60.0, 110.0, 170.0)):
+    """WMTC with the air-cooled thermal model. Each part runs at the steady
+    metal temperature where its average heat input meets the fins' average
+    cooling over that part's speed trace (time constant of minutes).
+    Fuel maps are built at a few metal temperatures and interpolated."""
+    trace = trace or load_trace()
+    amb = engine.t_amb - 273.15
+    maps = []
+    for T in metal_grid:
+        thermal.apply(engine, T)
+        maps.append(FuelMap(engine))
+    parts = {}
+    for p, tr in trace.items():
+        ua_mean = float(np.mean([thermal.ua(x / 3.6) for x in tr]))
+        runs = [run_cycle(fm, veh, tr) for fm in maps]
+        # residual f(T) = T - amb - heat(T)/UA, linear between grid points
+        Ts = np.array(metal_grid)
+        res = np.array([T - amb - r["mean_heat_W"] / ua_mean for T, r in zip(Ts, runs)])
+        if res[0] >= 0:
+            Tm = Ts[0]
+        elif res[-1] <= 0:
+            Tm = Ts[-1]
+        else:
+            k = int(np.searchsorted(res, 0.0)) - 1
+            Tm = Ts[k] + (Ts[k + 1] - Ts[k]) * (-res[k]) / (res[k + 1] - res[k])
+        l100 = float(np.interp(Tm, Ts, [r["l100km"] for r in runs]))
+        km = runs[0]["km"]
+        parts[p] = dict(runs[0], l100km=l100, mpg=100.0 / l100 / KM_PER_MILE * L_PER_IMP_GAL,
+                        metal_C=float(Tm), oil_C=thermal.oil_C(float(Tm), amb),
+                        clipped=bool(res[0] >= 0 or res[-1] <= 0))
+    l100 = sum(WMTC_WEIGHTS[p] * parts[p]["l100km"] for p in parts)
+    return dict(parts=parts, l100km=l100, mpg=100.0 / l100 / KM_PER_MILE * L_PER_IMP_GAL)

@@ -102,3 +102,8 @@ def calibrate_all(e, veh=None, anchor_mph=50, n_rounds=2, verbose=False):
             print(out)
     out.update(anchor_rpm=c_rpm, anchor_torque=c_tq)
     return out
+
+
+def sync_ambient(e, veh):
+    """Drag uses the same air density as the engine's ambient."""
+    veh.rho_air = e.p_amb / (287.0 * e.t_amb)

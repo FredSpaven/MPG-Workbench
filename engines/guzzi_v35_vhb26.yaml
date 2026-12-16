@@ -27,7 +27,16 @@ exhaust: {dp_rated_bar: 0.08}
 intake: {runner_len_mm: 220, runner_d_mm: 28, loss_k: 0.5}   # Dave's estimate: ~120 valve-to-carb + ~100 carb-to-bellmouth; loss ASSUMED
 calibration: {cht: 1.0, cd_scale: 1.05}   # nominal Woschni heat transfer; plausible valve flow. NOT fitted to power (Dave, 2026-12-16)
 calibrate_power: false   # report WOT power against 35 CV instead of forcing it
-ambient: {T_C: 20, p_kPa: 101.325}   # ASSUMED standard day
+ambient: {T_C: 15, p_kPa: 101.325}   # Dave: 15 C middle ground (bike sees -5 to 40 C)
+cooling:                 # air-cooled thermal model (bsfcmodel/thermal.py)
+  oil_grade: 20W-50      # PLACEHOLDER until Dave confirms
+  nu40_cSt: 160          # typical 20W-50 datasheet
+  nu100_cSt: 18.5
+  ref_oil_C: 95          # ASSUMED: oil temperature of the warm friction constants
+  viscous_share: 0.6     # ASSUMED (Patton, Nitschke and Heywood, SAE 890836, sqrt law)
+  oil_fraction: 0.55     # ASSUMED; replace from sump IR reading
+  metal_limit_C: 200     # ASSUMED mean head/barrel temperature in the design case
+  design: {ambient_C: 40, grade: 0.08, extra_kg: 85, speed_kmh: 60, gear: 3}   # two-up Alpine climb (Dave)
 carb:
   type: dellorto_vhb
   bore_mm: 26

@@ -38,6 +38,8 @@ class Engine:
         self.cal.setdefault("cht", 1.0)
         self.cal.setdefault("fric_scale", 1.0)
         self.cal.setdefault("cd_scale", 1.0)
+        self.visc_factor = 1.0       # friction multiplier from oil viscosity (thermal model)
+        self.wall_T_K = d.get("wall_T_K", 450.0)
         amb = d.get("ambient", {})
         self.t_amb = 273.15 + amb.get("T_C", T_AMB - 273.15)
         self.p_amb = amb.get("p_kPa", P_AMB / 1000.0) * 1000.0
@@ -53,7 +55,7 @@ class Engine:
         f = self.d["friction"]
         sp = 2.0 * self.S * rpm / 60.0
         fm_bar = (f["A"] + f.get("B", 0.006) * pmax / 1e5 + f["C"] * sp + f.get("Q", 0.0) * sp ** 2)
-        return fm_bar * 1e5 * self.cal["fric_scale"]
+        return fm_bar * 1e5 * self.cal["fric_scale"] * self.visc_factor
 
     def burn_deg(self, rpm, xres, phi):
         c = self.d["combustion"]
@@ -91,7 +93,7 @@ class Engine:
         P[K.F_RPM] = rpm; P[K.F_PIM] = p_im
         P[K.F_TIM] = self.t_amb + d.get("intake_heating_K", 20.0)
         P[K.F_PEX] = p_ex; P[K.F_PHI] = phi
-        P[K.F_CHT] = self.cal["cht"]; P[K.F_TW] = d.get("wall_T_K", 450.0)
+        P[K.F_CHT] = self.cal["cht"]; P[K.F_TW] = self.wall_T_K
         P[K.F_BURN] = burn; P[K.F_WA] = c.get("wiebe_a", 5.0); P[K.F_WM] = c.get("wiebe_m", 2.0)
         P[K.F_HEADF] = d.get("head_area_factor", 1.15)
         P[K.F_CA50] = c.get("ca50_atdc", 8.0)
@@ -220,7 +222,9 @@ class Engine:
                     bmep=bmep, torque=torque, power=power, fuel=fuel, bsfc=bsfc,
                     pmax=r[3], xres=r[6], air_trapped=r[4] * cyc_s * self.n_cyl,
                     vol_eff=r[7] / (RHO_AMB * self.vd_cyl * (1 + phi / 14.6)),
-                    pmep=r[2], backflow=r[11], pilot_share=r[12])
+                    pmep=r[2], backflow=r[11], pilot_share=r[12],
+                    q_wall=r[8] * fuel * K.LHV,
+                    p_fric=fm * self.vd * rpm / 120.0)
 
     def load_grid(self):
         """Default part-load grid: slide openings for a circuit carb,

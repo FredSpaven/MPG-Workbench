@@ -18,7 +18,9 @@ sys.path.insert(0, BASE)
 
 from bsfcmodel import Engine, Vehicle, load_yaml          # noqa: E402
 from bsfcmodel.cycle import FuelMap, wmtc, load_trace     # noqa: E402
-from bsfcmodel.analysis import calibrate_all              # noqa: E402
+from bsfcmodel.analysis import calibrate_all, sync_ambient  # noqa: E402
+from bsfcmodel.thermal import Thermal                     # noqa: E402
+from bsfcmodel.cycle import wmtc_thermal                  # noqa: E402
 
 
 def main(argv):
@@ -29,6 +31,7 @@ def main(argv):
     d = load_yaml(eng_path)
     e = Engine(d)
     v = Vehicle(load_yaml(bike_path))
+    sync_ambient(e, v)
     tgt = d.get("target")
     if e.cmode:
         print("Calibrating the carb, about half a minute ...")
@@ -45,7 +48,16 @@ def main(argv):
     elif tgt:
         ok, x = e.calibrate(tgt["power_kw"], tgt["rpm"])
         print(f"Calibrated to {tgt['power_kw']} kW @ {tgt['rpm']} rpm: cht = {x:.3f} ({'ok' if ok else 'OUT OF RANGE'})")
-    print(f"\n{e.name}\n{v.name}\n")
+    th = None
+    if "cooling" in d and e.cmode:
+        th = Thermal(d["cooling"])
+        sz = th.size(e, v)
+        dc = th.c["design"]
+        print(f"Cooling sized so the metal reaches {th.c['metal_limit_C']:.0f} C on a {100 * dc['grade']:.0f}% climb "
+              f"at {dc['speed_kmh']:.0f} km/h in gear {dc['gear']}, two-up, {dc['ambient_C']:.0f} C "
+              f"(oil {sz['design_oil_C']:.0f} C)")
+        th.apply(e, 150.0)   # full-throttle curve shown at a typical warm state
+    print(f"\n{e.name}\n{v.name}\nAmbient {e.t_amb - 273.15:.0f} C\n")
 
     full = [e.point(n) for n in range(2000, 9501, 500)]
     print("Full throttle (WOT)")
@@ -56,19 +68,26 @@ def main(argv):
     mr = d.get("riding", {}).get("min_rpm", 0)
     print(f"\nSteady cruise, highest gear at or above {mr:.0f} rpm (part throttle)")
     print(" mph  gear   rpm   BSFC g/kWh   phi   mpg (imp)")
-    cruise = [v.cruise(e, m) for m in (30, 40, 50, 60, 70)]
+    cruise = [th.cruise(e, v, m) if th else v.cruise(e, m) for m in (30, 40, 50, 60, 70)]
     for c in cruise:
         if c.get("ok"):
-            print(f"{c['mph']:4.0f}  {c['gear']:4d}  {c['rpm']:5.0f}   {c['bsfc']:10.0f}   {c['phi']:4.2f}  {c['mpg']:8.1f}")
+            temps = f"   metal {c['metal_C']:4.0f} C  oil {c['oil_C']:4.0f} C" if th else ""
+            print(f"{c['mph']:4.0f}  {c['gear']:4d}  {c['rpm']:5.0f}   {c['bsfc']:10.0f}   {c['phi']:4.2f}  {c['mpg']:8.1f}{temps}")
         else:
             print(f"{c['mph']:4.0f}  {c['gear']:4d}  {c['rpm']:5.0f}   cannot hold this speed in this gear")
 
+    tr = load_trace(os.path.join(BASE, "data", "wmtc_class3-2.csv"))
+    if th:
+        w = wmtc_thermal(e, v, th, tr)
+        th.apply(e, 150.0)
+    else:
+        w = wmtc(FuelMap(e), v, tr)
     fm = FuelMap(e)
-    w = wmtc(fm, v, load_trace(os.path.join(BASE, "data", "wmtc_class3-2.csv")))
     print(f"\nWMTC class 3-2 (weighted 25/50/25); fixed shift rule, min {mr:.0f} rpm")
     for p, x in w["parts"].items():
         gt = " ".join(f"{t:.0f}" for t in x["gear_time_s"])
-        print(f"  part {p}: {x['km']:5.2f} km  {x['l100km']:5.2f} l/100 km  {x['mpg']:6.1f} mpg   s in N,1-5: {gt}")
+        temps = f"  metal {x['metal_C']:.0f} C, oil {x['oil_C']:.0f} C" if "metal_C" in x else ""
+        print(f"  part {p}: {x['km']:5.2f} km  {x['l100km']:5.2f} l/100 km  {x['mpg']:6.1f} mpg   s in N,1-5: {gt}{temps}")
     print(f"  weighted: {w['l100km']:.2f} l/100 km, {w['mpg']:.1f} mpg (imp)")
     if e.cmode:
         if fm.lean_points:
