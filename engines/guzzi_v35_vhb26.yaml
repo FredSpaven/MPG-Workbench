@@ -29,5 +29,6 @@ carb: {type: dellorto_vhb, bore_mm: 26, n_cyl_fed: 1, duty: 0.35}
 target: {power_kw: 25.7, rpm: 8100, note: "35 CV @ 8100 (moto-data, RealClassic); standard not stated"}
 riding:                  # how the bike is ridden on this carb setup
   min_rpm: 3500          # Dave: below 3,500 rpm is too low on stock twin carbs + short manifolds
-  launch_rpm: 3500       # clutch slip rpm when pulling away (ASSUMED = min_rpm)
-  idle_rpm: 1800         # manual figure per Dave, being confirmed (1,750 or 1,875)
+  first_gear_min_rpm: 2500   # Dave: first gear runs down to ~2,500 rpm (~10 mph) before clutch slip
+  launch_rpm: 2500       # clutch slip rpm below that (Dave)
+  idle_rpm: 1875         # Dave: manual says just under 1,900; really 1,500-2,200

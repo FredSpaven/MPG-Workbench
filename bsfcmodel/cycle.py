@@ -48,7 +48,8 @@ class FuelMap:
         riding = engine.d.get("riding", {})
         idle_rpm = idle_rpm or riding.get("idle_rpm", 1100)
         self.min_rpm = riding.get("min_rpm", 2500)
-        self.launch_rpm = riding.get("launch_rpm", self.min_rpm)
+        self.first_min_rpm = riding.get("first_gear_min_rpm", self.min_rpm)
+        self.launch_rpm = riding.get("launch_rpm", self.first_min_rpm)
         self.rpms = np.array(rpms or list(range(1000, 9501, 250)), float)
         fracs = fracs or [0.16, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
         rows = engine.map(list(self.rpms), fracs)
@@ -99,13 +100,14 @@ def run_cycle(fmap, veh, trace, shift_rpm=None, launch_rpm=None, margin=0.85,
         chosen = None
         for g in range(len(veh.ratios), 0, -1):
             n = veh.rpm(vi, g)
-            if n < shift_rpm or n > fmap.rpms[-1]:
+            floor = shift_rpm if g > 1 else fmap.first_min_rpm
+            if n < floor or n > fmap.rpms[-1]:
                 continue
             tq = p_eng / (n * 2 * math.pi / 60)
             if tq <= margin * fmap.max_torque(n) or g == 1:
                 chosen = (g, n, tq); break
         if chosen is None:
-            # below shift_rpm in first gear: slip the clutch at launch_rpm
+            # below the first-gear floor: slip the clutch at launch_rpm
             n = max(veh.rpm(vi, 1), launch_rpm)
             # clutch passes torque, not power: engine torque = wheel torque / ratio
             tq = f_wheel * veh.circ / (2 * math.pi) / veh.ratios[0] / (veh.eta if f_wheel > 0 else 1 / veh.eta)
