@@ -1,6 +1,7 @@
 """MPG Workbench command-line runner (the GUI comes later).
 
-Usage: mpg-workbench [engine.yaml] [bike.yaml]
+Usage: mpg-workbench [engine.yaml] [bike.yaml] [--gpx route.gpx]
+Any .gpx file in the routes/ folder is also run.
 Defaults to the stock Moto Guzzi V35 II on twin VHB 26 carbs.
 Prints the full-throttle curve, steady top-gear cruise and the WMTC result,
 and writes them to CSV files next to the executable.
@@ -20,10 +21,15 @@ from bsfcmodel import Engine, Vehicle, load_yaml          # noqa: E402
 from bsfcmodel.cycle import FuelMap, wmtc, load_trace     # noqa: E402
 from bsfcmodel.analysis import calibrate_all, sync_ambient  # noqa: E402
 from bsfcmodel.thermal import Thermal                     # noqa: E402
-from bsfcmodel.cycle import wmtc_thermal                  # noqa: E402
+from bsfcmodel.cycle import wmtc_thermal, thermal_maps, cycle_thermal, CYCLES, load_cycle, drive_cycle  # noqa: E402
+from bsfcmodel.route import load_gpx, run_route, route_thermal  # noqa: E402
+import glob                                               # noqa: E402
 
 
 def main(argv):
+    gpx = []
+    if "--gpx" in argv:
+        i = argv.index("--gpx"); gpx.append(argv[i + 1]); argv = argv[:i] + argv[i + 2:]
     eng_path = argv[1] if len(argv) > 1 else os.path.join(BASE, "engines", "guzzi_v35_vhb26.yaml")
     bike_path = argv[2] if len(argv) > 2 else os.path.join(BASE, "engines", "bike_guzzi_v35.yaml")
     out_dir = os.path.join(os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__)), "out")
@@ -77,8 +83,10 @@ def main(argv):
             print(f"{c['mph']:4.0f}  {c['gear']:4d}  {c['rpm']:5.0f}   cannot hold this speed in this gear")
 
     tr = load_trace(os.path.join(BASE, "data", "wmtc_class3-2.csv"))
+    tm = None
     if th:
-        w = wmtc_thermal(e, v, th, tr)
+        tm = thermal_maps(e, th)
+        w = wmtc_thermal(e, v, th, tr, tm=tm)
         th.apply(e, 150.0)
     else:
         w = wmtc(FuelMap(e), v, tr)
@@ -88,7 +96,28 @@ def main(argv):
         gt = " ".join(f"{t:.0f}" for t in x["gear_time_s"])
         temps = f"  metal {x['metal_C']:.0f} C, oil {x['oil_C']:.0f} C" if "metal_C" in x else ""
         print(f"  part {p}: {x['km']:5.2f} km  {x['l100km']:5.2f} l/100 km  {x['mpg']:6.1f} mpg   s in N,1-5: {gt}{temps}")
-    print(f"  weighted: {w['l100km']:.2f} l/100 km, {w['mpg']:.1f} mpg (imp)")
+    print(f"  weighted: {w['l100km']:.2f} l/100 km, {w['mpg']:.1f} mpg (imp); {w['shifts']} gear changes")
+
+    print("\nOther drive cycles (same bike and rules; flywheel inertia and 0.5 s shifts included)")
+    print(" cycle         km    l/100 km    mpg   source")
+    for name, c in CYCLES.items():
+        trc, wts = load_cycle(name)
+        r = cycle_thermal(e, v, th, trc, wts, tm=tm) if th else drive_cycle(fm, v, name)
+        km = sum(x["km"] for x in r["parts"].values())
+        print(f" {name:11s} {km:5.1f}   {r['l100km']:8.2f}  {r['mpg']:6.1f}   {c['note']}")
+
+    routes = gpx + sorted(glob.glob(os.path.join(os.path.dirname(out_dir), "routes", "*.gpx")))
+    if routes:
+        print("\nLogged routes (GPX, with road grade)")
+        print(" route                         km   climb m   mpg")
+    for path in routes:
+        try:
+            rt = load_gpx(path)
+        except Exception as ex:   # a bad file should not stop the run
+            print(f" {os.path.basename(path)}: could not read ({ex})"); continue
+        r = route_thermal(e, v, th, rt, tm=tm) if th else run_route(fm, v, rt)
+        warn = f"   {len(rt['gaps'])} gaps over 30 s" if rt["gaps"] else ""
+        print(f" {os.path.basename(path)[:28]:28s} {rt['km']:6.1f}   {rt['climb_m']:6.0f}  {r['mpg']:6.1f}{warn}")
     if e.cmode:
         if fm.lean_points:
             print(f"\nLEAN BOUNDARY: {len(fm.lean_points)} map points leaner than phi 1.00 (rpm, slide, phi):")

@@ -8,3 +8,6 @@ tyre_circ_m: 1.94     # 100/90-18 rear (ultimatespecs, V35 II), loaded rolling c
 primary: 1.846        # 13/24 gearbox input pair (Mk1 workshop manual, via earlier thread; not re-checked). Model variants differ here, not in the bevel (Dave)
 gearbox: [2.727, 1.733, 1.277, 1.045, 0.909]   # Mk1 manual; Mk2 to confirm from manual (Fri 18 Dec)
 final: 3.875          # bevel (Mk1 manual)
+j_wheels_kgm2: 0.9    # ASSUMED: both 18 in wheels, tyres, discs (about 0.4 front, 0.5 rear)
+j_engine_kgm2: 0.03   # ASSUMED: crank + car-type flywheel + dry clutch at crank speed; +-50%. Dave to estimate (query list)
+shift_s: 0.5          # ASSUMED: clutch-out time per gear change

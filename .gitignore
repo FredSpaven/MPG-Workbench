@@ -7,3 +7,4 @@ out/
 *.csv
 !data/*.csv
 .venv/
+routes/*.gpx

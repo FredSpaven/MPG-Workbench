@@ -6,7 +6,8 @@ Current focus: Moto Guzzi V35 II on stock carbs.
 
 - `bsfcmodel/` model code (numba kernels, engine, carbs, vehicle, drive cycle)
 - `engines/` engine and bike definitions (YAML; assumptions marked)
-- `data/` WMTC class 3-2 speed trace and its source
+- `data/` drive-cycle speed traces (WMTC 3-2, WLTC 3b, ECE-15, UDDS) and their sources
+- `routes/` put your own GPX ride logs here; each is run with road grade (kept off GitHub)
 - `studies/` scripts for the change studies
 - `run_workbench.py` command-line runner; GitHub Actions builds it as a Windows .exe
   (Actions tab, latest run, artifact `mpg-workbench-windows`).

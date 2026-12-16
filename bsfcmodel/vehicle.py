@@ -18,10 +18,24 @@ class Vehicle:
         self.eta = d["drivetrain_eff"]
         self.circ = d["tyre_circ_m"]
         self.rho_air = d.get("rho_air", RHO_AIR)   # air density for drag
+        # rotating inertia (kg m^2): both wheels with tyres and discs; engine
+        # side = crank, flywheel and clutch, referred to crank speed
+        self.j_wheels = d.get("j_wheels_kgm2", 0.9)
+        self.j_engine = d.get("j_engine_kgm2", 0.03)
+        self.shift_s = d.get("shift_s", 0.5)        # clutch-out time per gear change
         if "overall_ratios" in d:
             self.ratios = list(d["overall_ratios"])  # engine rev per wheel rev
         else:
             self.ratios = [d["primary"] * g * d["final"] for g in d["gearbox"]]
+
+    def m_eq(self, gear, slipping=False):
+        """Equivalent translating mass in a gear (kg). With the clutch
+        slipping the engine is not tied to the wheel."""
+        r = self.circ / (2 * math.pi)
+        m = self.mass + self.j_wheels / r ** 2
+        if not slipping and gear:
+            m += self.j_engine * self.ratios[gear - 1] ** 2 / r ** 2
+        return m
 
     def road_power(self, v):
         """Power at the wheel (W) for steady speed v (m/s) on the level."""

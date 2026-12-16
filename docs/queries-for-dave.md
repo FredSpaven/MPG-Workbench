@@ -8,6 +8,7 @@ Open items the model needs from you. Ticked items are answered.
 - [ ] Mk2 gearbox ratios, input pair and bevel ratio
 - [ ] Carb type stamped on the bodies: VHB 26 or PHBH 28
 - [ ] Stock jetting: pilot jet, main jet, needle type and clip notch, needle jet, slide (cutaway) number, air screw turns
+- [ ] Does the manual quote a fuel consumption figure? If so, the conditions (constant speed, test cycle or road test)
 - [x] Idle speed: just under 1,900 rpm (using 1,875)
 
 ## On the bike
@@ -16,6 +17,8 @@ Open items the model needs from you. Ticked items are answered.
       Two runs: about 30 mph and about 50-60 mph. Note ambient temperature, gear and speedo reading.
 - [ ] Tyre sizes fitted, front and rear
 - [ ] Rough weight with you aboard, and any fairing or luggage
+- [ ] GPS recording of a ride, with elevation (GPX). Drop it in the routes/ folder; it stays off GitHub
+- [ ] Flywheel and clutch assembly: weight and outside diameter, if known or easy to find (model assumes 0.03 kg m2 at the crank, +-50%)
 - [ ] Measured intake length: valve to carb, carb to bellmouth (estimates 120 + 100 mm in use)
 
 ## Later
