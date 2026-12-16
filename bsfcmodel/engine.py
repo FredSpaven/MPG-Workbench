@@ -38,6 +38,9 @@ class Engine:
         self.cal.setdefault("cht", 1.0)
         self.cal.setdefault("fric_scale", 1.0)
         self.cal.setdefault("cd_scale", 1.0)
+        amb = d.get("ambient", {})
+        self.t_amb = 273.15 + amb.get("T_C", T_AMB - 273.15)
+        self.p_amb = amb.get("p_kPa", P_AMB / 1000.0) * 1000.0
         self._xres = 0.08
         self._wot_cache = {}
 
@@ -67,7 +70,7 @@ class Engine:
             rpm_r = self.d.get("rated_rpm", 6000)
             m_ref = RHO_AMB * self.vd * rpm_r / 60.0 * self.cycles_per_rev * 0.85
             self.d["ref_mdot"] = m_ref
-        return P_AMB + 0.02e5 + dp_rated * (mdot / m_ref) ** 2
+        return self.p_amb + 0.02e5 + dp_rated * (mdot / m_ref) ** 2
 
     # ------------------------------------------------------------ kernels
     def _params4(self, rpm, p_im, phi, p_ex, burn):
@@ -86,7 +89,7 @@ class Engine:
         P[K.F_API] = v.get("port_frac", 0.80) * math.pi / 4 * (v["inlet_d_mm"] / 1000) ** 2 * cds
         P[K.F_APE] = v.get("port_frac", 0.80) * math.pi / 4 * (v["exhaust_d_mm"] / 1000) ** 2 * cds
         P[K.F_RPM] = rpm; P[K.F_PIM] = p_im
-        P[K.F_TIM] = T_AMB + d.get("intake_heating_K", 20.0)
+        P[K.F_TIM] = self.t_amb + d.get("intake_heating_K", 20.0)
         P[K.F_PEX] = p_ex; P[K.F_PHI] = phi
         P[K.F_CHT] = self.cal["cht"]; P[K.F_TW] = d.get("wall_T_K", 450.0)
         P[K.F_BURN] = burn; P[K.F_WA] = c.get("wiebe_a", 5.0); P[K.F_WM] = c.get("wiebe_m", 2.0)
@@ -99,7 +102,7 @@ class Engine:
         P[K.F_RK] = it.get("loss_k", 1.0)
         if self.cmode:
             cb = self.carb
-            P[K.F_CMODE] = 1.0; P[K.F_PAMB] = P_AMB
+            P[K.F_CMODE] = 1.0; P[K.F_PAMB] = self.p_amb
             P[K.F_AGAP] = cb.gap_cda(self.slide)
             P[K.F_APJ] = cb.pilot_cda(); P[K.F_KPIL] = cb.kappa_pilot
             P[K.F_AME] = cb.main_cda(self.slide); P[K.F_HFL] = cb.float_head_pa()
@@ -191,11 +194,11 @@ class Engine:
     def _point_carb(self, rpm, slide, iters=4):
         self.slide = max(0.0, min(1.0, slide))
         phi = getattr(self, "_phi_last", 1.1)
-        p_ex = P_AMB + 0.04e5
+        p_ex = self.p_amb + 0.04e5
         cyc_s = rpm / 60.0 * self.cycles_per_rev
         for i in range(iters):
             burn = self.burn_deg(rpm, self._xres, phi)
-            P = self._params4(rpm, 0.7 * P_AMB, phi, p_ex, burn)
+            P = self._params4(rpm, 0.7 * self.p_amb, phi, p_ex, burn)
             r = K.cycle4(P)
             self._xres = 0.5 * self._xres + 0.5 * min(max(r[6], 0.02), 0.6)
             phi_new = r[9]

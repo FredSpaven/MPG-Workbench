@@ -108,7 +108,7 @@ def run_cycle(fmap, veh, trace, shift_rpm=None, launch_rpm=None, margin=0.85,
         if vi < 0.1:
             fuel += fmap.idle_fuel; gear_time[0] += 1
             continue
-        f_wheel = veh.mass * G * veh.crr + 0.5 * RHO_AIR * veh.cda * vi * vi + veh.mass * inertia_factor * ai
+        f_wheel = veh.mass * G * veh.crr + 0.5 * veh.rho_air * veh.cda * vi * vi + veh.mass * inertia_factor * ai
         p_wheel = f_wheel * vi
         p_eng = p_wheel / veh.eta if p_wheel > 0 else p_wheel * veh.eta
         chosen = None

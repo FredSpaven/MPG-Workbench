@@ -17,6 +17,7 @@ class Vehicle:
         self.crr = d["crr"]
         self.eta = d["drivetrain_eff"]
         self.circ = d["tyre_circ_m"]
+        self.rho_air = d.get("rho_air", RHO_AIR)   # air density for drag
         if "overall_ratios" in d:
             self.ratios = list(d["overall_ratios"])  # engine rev per wheel rev
         else:
@@ -24,7 +25,7 @@ class Vehicle:
 
     def road_power(self, v):
         """Power at the wheel (W) for steady speed v (m/s) on the level."""
-        return (self.mass * G * self.crr + 0.5 * RHO_AIR * self.cda * v * v) * v
+        return (self.mass * G * self.crr + 0.5 * self.rho_air * self.cda * v * v) * v
 
     def rpm(self, v, gear):
         return v / self.circ * 60.0 * self.ratios[gear - 1]

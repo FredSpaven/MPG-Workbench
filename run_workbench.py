@@ -31,10 +31,15 @@ def main(argv):
     v = Vehicle(load_yaml(bike_path))
     tgt = d.get("target")
     if e.cmode:
-        print("Calibrating (carb anchors and power), about half a minute ...")
+        print("Calibrating the carb, about half a minute ...")
         c = calibrate_all(e, v)
-        print(f"Calibrated to {tgt['power_kw']} kW @ {tgt['rpm']} rpm: valve-flow scale {c['cd_scale']:.2f} "
-              f"({'ok' if c['power_fit_ok'] else 'OUT OF RANGE'})")
+        if c["power_fit_ok"] is None:
+            wp = e.point(tgt["rpm"], 1.0, iters=6)["power"]
+            print(f"Power not fitted (valve-flow scale {c['cd_scale']:.2f}): model gives {wp / 745.7:.1f} hp "
+                  f"at {tgt['rpm']} rpm against the claimed {tgt['power_kw'] / 0.7457:.1f} hp")
+        else:
+            print(f"Calibrated to {tgt['power_kw']} kW @ {tgt['rpm']} rpm: valve-flow scale {c['cd_scale']:.2f} "
+                  f"({'ok' if c['power_fit_ok'] else 'OUT OF RANGE'})")
         print(f"Carb anchors (assumed): idle phi {c['idle_phi']:.2f}, 50 mph cruise phi {c['cruise_phi']:.2f}, "
               f"WOT phi {c['wot_phi']:.2f}")
     elif tgt:

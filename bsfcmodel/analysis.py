@@ -93,9 +93,11 @@ def calibrate_all(e, veh=None, anchor_mph=50, n_rounds=2, verbose=False):
     out = {}
     for _ in range(n_rounds):
         out = e.calibrate_carb(idle, rated, c_rpm, c_tq)
-        if tgt:
+        if tgt and d.get("calibrate_power", True):
             ok, x = e.calibrate(tgt["power_kw"], tgt["rpm"], knob="cd_scale", lo=0.6, hi=2.5)
             out.update(cd_scale=x, power_fit_ok=ok)
+        else:
+            out.update(cd_scale=e.cal.get("cd_scale", 1.0), power_fit_ok=None)
         if verbose:
             print(out)
     out.update(anchor_rpm=c_rpm, anchor_torque=c_tq)

@@ -24,8 +24,10 @@ intake_heating_K: 20
 combustion: {burn_deg: 45, wiebe_a: 5.0, wiebe_m: 2.0, ca50_atdc: 8}
 friction: {A: 0.35, B: 0.006, C: 0.05, Q: 0.001}   # Chen-Flynn, bar and m/s
 exhaust: {dp_rated_bar: 0.08}
-intake: {runner_len_mm: 420, runner_d_mm: 28, loss_k: 0.5}   # manifold + port (carb now explicit), ASSUMED; length fitted so peak power falls near 8100 rpm with the carb model
-calibration: {cht: 0.656}  # heat-transfer scale carried over from the table-carb calibration; cd_scale is fitted to 35 CV
+intake: {runner_len_mm: 220, runner_d_mm: 28, loss_k: 0.5}   # Dave's estimate: ~120 valve-to-carb + ~100 carb-to-bellmouth; loss ASSUMED
+calibration: {cht: 1.0, cd_scale: 1.05}   # nominal Woschni heat transfer; plausible valve flow. NOT fitted to power (Dave, 2026-12-16)
+calibrate_power: false   # report WOT power against 35 CV instead of forcing it
+ambient: {T_C: 20, p_kPa: 101.325}   # ASSUMED standard day
 carb:
   type: dellorto_vhb
   bore_mm: 26
