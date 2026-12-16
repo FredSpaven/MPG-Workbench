@@ -13,13 +13,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.12"   # minimum supported version
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
       - name: Smoke test (source)
         run: python run_workbench.py
+      - name: Smoke test (run.bat, fresh venv)
+        shell: cmd
+        run: echo.| run.bat
       - name: Build exe
         run: >
           pyinstaller --onefile --name mpg-workbench

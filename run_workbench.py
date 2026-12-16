@@ -23,7 +23,8 @@ from bsfcmodel.cycle import FuelMap, wmtc, load_trace     # noqa: E402
 def main(argv):
     eng_path = argv[1] if len(argv) > 1 else os.path.join(BASE, "engines", "guzzi_v35_vhb26.yaml")
     bike_path = argv[2] if len(argv) > 2 else os.path.join(BASE, "engines", "bike_guzzi_v35.yaml")
-    out_dir = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
+    out_dir = os.path.join(os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__)), "out")
+    os.makedirs(out_dir, exist_ok=True)
     d = load_yaml(eng_path)
     e = Engine(d)
     tgt = d.get("target")
@@ -64,5 +65,6 @@ if __name__ == "__main__":
     try:
         sys.exit(main(sys.argv))
     finally:
+        # the .exe pauses itself; run.bat has its own pause
         if getattr(sys, "frozen", False) and len(sys.argv) == 1:
             input("\nPress Enter to close.")

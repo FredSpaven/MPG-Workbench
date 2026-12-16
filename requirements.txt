@@ -1,5 +1,7 @@
-numpy
-numba
-pyyaml
-scipy
-matplotlib
+# Pinned versions, tested together. Needs Python 3.12 or newer (numpy/scipy).
+numpy==2.5.3
+numba==0.68.1
+llvmlite==0.50.0
+pyyaml==6.0.3
+scipy==1.18.1
+matplotlib==3.11.2

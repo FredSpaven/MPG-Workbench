@@ -6,3 +6,4 @@ dist/
 out/
 *.csv
 !data/*.csv
+.venv/

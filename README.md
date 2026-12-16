@@ -12,3 +12,18 @@ Current focus: Moto Guzzi V35 II on stock carbs.
   (Actions tab, latest run, artifact `mpg-workbench-windows`).
 
 Relative comparisons are more trustworthy than absolute MPG.
+
+## Running on Windows from source
+
+1. Python 3.12 or newer is needed (3.13 recommended). An older Python can stay
+   installed alongside; `run.bat` uses the `py` launcher to pick 3.13, 3.12 or 3.14.
+   To add 3.13: download it from python.org, tick "Use admin privileges when
+   installing py.exe", and leave "Add python.exe to PATH" unticked.
+2. In GitHub Desktop: Fetch origin, then Pull.
+3. Double-click `run.bat` in the repository folder. The first run builds a private
+   environment in `.venv` (a few minutes, kept out of Git); later runs start at once.
+   Packages are reinstalled automatically when `requirements.txt` changes.
+4. Results print in the window; CSV files go to `out/`.
+
+The GitHub Actions build of `mpg-workbench.exe` remains as a fallback
+(Actions tab, latest run, artifact `mpg-workbench-windows`).
