@@ -18,6 +18,7 @@ sys.path.insert(0, BASE)
 
 from bsfcmodel import Engine, Vehicle, load_yaml          # noqa: E402
 from bsfcmodel.cycle import FuelMap, wmtc, load_trace     # noqa: E402
+from bsfcmodel.analysis import calibrate_all              # noqa: E402
 
 
 def main(argv):
@@ -27,35 +28,50 @@ def main(argv):
     os.makedirs(out_dir, exist_ok=True)
     d = load_yaml(eng_path)
     e = Engine(d)
+    v = Vehicle(load_yaml(bike_path))
     tgt = d.get("target")
-    if tgt:
+    if e.cmode:
+        print("Calibrating (carb anchors and power), about half a minute ...")
+        c = calibrate_all(e, v)
+        print(f"Calibrated to {tgt['power_kw']} kW @ {tgt['rpm']} rpm: valve-flow scale {c['cd_scale']:.2f} "
+              f"({'ok' if c['power_fit_ok'] else 'OUT OF RANGE'})")
+        print(f"Carb anchors (assumed): idle phi {c['idle_phi']:.2f}, 50 mph cruise phi {c['cruise_phi']:.2f}, "
+              f"WOT phi {c['wot_phi']:.2f}")
+    elif tgt:
         ok, x = e.calibrate(tgt["power_kw"], tgt["rpm"])
         print(f"Calibrated to {tgt['power_kw']} kW @ {tgt['rpm']} rpm: cht = {x:.3f} ({'ok' if ok else 'OUT OF RANGE'})")
-    v = Vehicle(load_yaml(bike_path))
     print(f"\n{e.name}\n{v.name}\n")
 
     full = [e.point(n) for n in range(2000, 9501, 500)]
     print("Full throttle (WOT)")
-    print(" rpm   torque Nm   power hp   BSFC g/kWh")
+    print(" rpm   torque Nm   power hp   BSFC g/kWh   phi")
     for r in full:
-        print(f"{r['rpm']:5.0f}   {r['torque']:8.1f}   {r['power'] / 745.7:8.1f}   {r['bsfc']:10.0f}")
+        print(f"{r['rpm']:5.0f}   {r['torque']:8.1f}   {r['power'] / 745.7:8.1f}   {r['bsfc']:10.0f}   {r['phi']:4.2f}")
 
     mr = d.get("riding", {}).get("min_rpm", 0)
     print(f"\nSteady cruise, highest gear at or above {mr:.0f} rpm (part throttle)")
-    print(" mph  gear   rpm   BSFC g/kWh   mpg (imp)")
+    print(" mph  gear   rpm   BSFC g/kWh   phi   mpg (imp)")
     cruise = [v.cruise(e, m) for m in (30, 40, 50, 60, 70)]
     for c in cruise:
         if c.get("ok"):
-            print(f"{c['mph']:4.0f}  {c['gear']:4d}  {c['rpm']:5.0f}   {c['bsfc']:10.0f}   {c['mpg']:8.1f}")
+            print(f"{c['mph']:4.0f}  {c['gear']:4d}  {c['rpm']:5.0f}   {c['bsfc']:10.0f}   {c['phi']:4.2f}  {c['mpg']:8.1f}")
         else:
             print(f"{c['mph']:4.0f}  {c['gear']:4d}  {c['rpm']:5.0f}   cannot hold this speed in this gear")
 
-    w = wmtc(FuelMap(e), v, load_trace(os.path.join(BASE, "data", "wmtc_class3-2.csv")))
+    fm = FuelMap(e)
+    w = wmtc(fm, v, load_trace(os.path.join(BASE, "data", "wmtc_class3-2.csv")))
     print(f"\nWMTC class 3-2 (weighted 25/50/25); fixed shift rule, min {mr:.0f} rpm")
     for p, x in w["parts"].items():
         gt = " ".join(f"{t:.0f}" for t in x["gear_time_s"])
         print(f"  part {p}: {x['km']:5.2f} km  {x['l100km']:5.2f} l/100 km  {x['mpg']:6.1f} mpg   s in N,1-5: {gt}")
     print(f"  weighted: {w['l100km']:.2f} l/100 km, {w['mpg']:.1f} mpg (imp)")
+    if e.cmode:
+        if fm.lean_points:
+            print(f"\nLEAN BOUNDARY: {len(fm.lean_points)} map points leaner than phi 1.00 (rpm, slide, phi):")
+            for p_ in fm.lean_points[:20]:
+                print(f"  {p_[0]:5.0f}  {p_[1]:4.2f}  {p_[2]:4.2f}")
+        else:
+            print("\nNo map point with positive torque is leaner than phi 1.00.")
 
     with open(os.path.join(out_dir, "full_load.csv"), "w", newline="") as f:
         wr = csv.writer(f); wr.writerow(["rpm", "torque_Nm", "power_kW", "bsfc_g_kWh"])

@@ -80,7 +80,11 @@ F_B, F_S, F_L, F_CR, F_DI, F_DE, F_LI, F_LE, F_IO, F_IC, F_EO, F_EC = range(12)
 F_CDI, F_CDE, F_RPM, F_PIM, F_TIM, F_PEX, F_PHI, F_CHT, F_TW, F_BURN = range(12, 22)
 F_WA, F_WM, F_HEADF, F_CA50, F_API, F_APE, F_DTH, F_NCYC, F_TEX = range(22, 31)
 F_RLEN, F_RDIA, F_RK = range(31, 34)
-F_NPAR = 34
+# crank-angle carburettor (F_CMODE = 1): atmosphere -> slide gap -> runner
+F_CMODE, F_PAMB, F_AGAP, F_APJ, F_KPIL, F_AME, F_HFL, F_ANEED = range(34, 42)
+F_NPAR = 42
+RHO_F = 740.0          # kg/m3 petrol
+CHOKE_K = 0.6847       # choked mass flux factor for air
 
 
 @njit(cache=True)
@@ -90,8 +94,17 @@ def cycle4(P):
     Crank angle 0..720, 0 = TDC at the start of intake (overlap),
     360 = firing TDC. Returns
     [imep_net, imep_gross, pmep, pmax, m_air_trapped, m_fuel, x_res,
-     m_fresh_in, qwall_frac]
-    (Pa, Pa, Pa, Pa, kg, kg, -, kg, -) per cylinder per cycle.
+     m_fresh_in, qwall_frac, phi_carb, p_runner_mean, backflow_frac,
+     pilot_share]
+    (Pa, Pa, Pa, Pa, kg, kg, -, kg, -, -, Pa, -, -) per cylinder per cycle.
+
+    Carb mode (P[F_CMODE] = 1): the runner is fed from atmosphere through
+    the slide gap (effective area P[F_AGAP]); fuel is metered every step
+    from the instantaneous signals: pilot from runner vacuum (attenuated by
+    the air-bleed flow factor P[F_KPIL]), needle/main from the depression under
+    the slide, which depends on |flow|, so reverse flow is metered again
+    (standoff / double metering). The mixture for combustion is the metered
+    fuel over net air of the previous cycle.
     """
     B = P[F_B]; S = P[F_S]; L = P[F_L]; CR = P[F_CR]
     r = S / 2.0
@@ -132,6 +145,10 @@ def cycle4(P):
         Vp = 2e-6
     T_p = T_im; p_p = p_im; m_p = p_p * Vp / (R_GAS * T_p); y_p = 1.0
     mdot_r = 0.0
+    cmode = P[F_CMODE] > 0.5
+    p_amb = P[F_PAMB]; agap = P[F_AGAP]; apj = P[F_APJ]; kpil = P[F_KPIL]
+    ame = P[F_AME]; hfl = P[F_HFL]; aneed = P[F_ANEED]
+    phi_carb = phi; pr_mean = 0.0; bfrac = 0.0; pshare = 0.0
 
     imep_net = 0.0; imep_gross = 0.0; pmep = 0.0; pmax = 0.0
     m_air_tr = 0.0; m_fuel = 0.0; xres = 0.0; m_fresh_in = 0.0
@@ -146,6 +163,7 @@ def cycle4(P):
         xb_prev = 0.0
         qw_c = 0.0
         burning = False
+        mf_met = 0.0; mf_pil = 0.0; ma_fwd = 0.0; ma_back = 0.0; pr_sum = 0.0
         for k in range(nsteps):
             th = k * dth
             thm = th + 0.5 * dth
@@ -161,7 +179,42 @@ def cycle4(P):
             ae = min(P[F_CDE] * math.pi * P[F_DE] * le, P[F_APE])
             # runner momentum (manifold at p_im, port volume at p_p)
             rho_r = p_p / (R_GAS * T_p) if mdot_r < 0.0 else p_im / (R_GAS * T_im)
-            if Lr > 0.0:
+            if cmode:
+                # semi-implicit momentum with the slide gap and runner losses
+                rho_a = p_amb / (R_GAS * T_im) if mdot_r >= 0.0 else p_p / (R_GAS * T_p)
+                cgap = 1.0 / (2.0 * rho_a * agap * agap) + kr / (2.0 * rho_a * Ar * Ar)
+                aa = dt * Ar / max(Lr, 0.02)
+                bb = mdot_r + aa * (p_amb - p_p)
+                if cgap * aa * abs(bb) > 1e-12:
+                    xx2 = (-1.0 + math.sqrt(1.0 + 4.0 * aa * cgap * abs(bb))) / (2.0 * aa * cgap)
+                else:
+                    xx2 = abs(bb)
+                mdot_r = xx2 if bb >= 0.0 else -xx2
+                mchoke = agap * p_amb / math.sqrt(R_GAS * T_im) * CHOKE_K
+                if mdot_r > mchoke:
+                    mdot_r = mchoke
+                elif mdot_r < -mchoke:
+                    mdot_r = -mchoke
+                # fuel metering from instantaneous signals
+                # needle jet sits under the cutaway side of the slide: its signal is set
+                # by the (larger) area there, not the controlling gap
+                dpv = mdot_r * mdot_r / (2.0 * rho_a * aneed * aneed)
+                if dpv > 0.472 * p_amb:
+                    dpv = 0.472 * p_amb
+                # pilot: driven by runner vacuum; the air bleed is folded into
+                # a flow factor kpil (fitted to the idle mixture)
+                dpp = (p_amb - p_p) - hfl
+                fp = kpil * apj * math.sqrt(2.0 * RHO_F * dpp) if dpp > 0.0 else 0.0
+                dmn = dpv - hfl
+                fm = ame * math.sqrt(2.0 * RHO_F * dmn) if dmn > 0.0 else 0.0
+                mf_met += (fp + fm) * dt
+                mf_pil += fp * dt
+                if mdot_r > 0.0:
+                    ma_fwd += mdot_r * dt
+                else:
+                    ma_back -= mdot_r * dt
+                pr_sum += p_p
+            elif Lr > 0.0:
                 dmdot = (Ar / Lr) * (p_im - p_p) - kr * mdot_r * abs(mdot_r) / (2.0 * rho_r * Ar * Lr)
                 mdot_r += dmdot * dt
             else:
@@ -292,6 +345,20 @@ def cycle4(P):
                 pmax_c = p
             if abs(th + dth - ic) < 0.5 * dth or (ic < dth and k == 0):
                 p_ivc = p; V_ivc = V; T_ivc = T
+        if cmode:
+            ma_net = ma_fwd - ma_back
+            if ma_net > 1e-9:
+                phi_carb = mf_met / ma_net * AFR_ST
+                if phi_carb > 2.5:
+                    phi_carb = 2.5
+                if phi_carb < 0.4:
+                    phi_carb = 0.4
+            bfrac = ma_back / ma_fwd if ma_fwd > 0.0 else 0.0
+            pshare = mf_pil / mf_met if mf_met > 0.0 else 0.0
+            pr_mean = pr_sum / nsteps
+            # next cycle burns the mixture this cycle metered
+            phi = phi_carb
+            fa = phi / AFR_ST
         imep_net = w_net / Vd
         pmep = -w_pump / Vd
         imep_gross = imep_net + pmep
@@ -300,10 +367,11 @@ def cycle4(P):
         qwall = qw_c
         qfuel = q_total
     m_fuel = m_fresh_in * fa / (1.0 + fa)
-    out = np.empty(9)
+    out = np.empty(13)
     out[0] = imep_net; out[1] = imep_gross; out[2] = pmep; out[3] = pmax
     out[4] = m_air_tr; out[5] = m_fuel; out[6] = xres; out[7] = m_fresh_in
     out[8] = qwall / qfuel if qfuel > 0.0 else 0.0
+    out[9] = phi_carb; out[10] = pr_mean; out[11] = bfrac; out[12] = pshare
     return out
 
 

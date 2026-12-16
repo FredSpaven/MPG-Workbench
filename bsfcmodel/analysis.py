@@ -63,3 +63,40 @@ def plot_bsfc_map(ax, map_rows, full_rows, cruise_rows=None, vd=None):
     ax.set_xlabel("Engine speed (rpm)")
     ax.set_ylabel("Brake torque (Nm)")
     return cs
+
+
+def calibrate_all(e, veh=None, anchor_mph=50, n_rounds=2, verbose=False):
+    """Full calibration of an engine with a circuit carb:
+      1. carb anchors (idle, cruise, WOT mixture)   - see Engine.calibrate_carb
+      2. full-throttle power at the target rpm, fitted with the valve-flow
+         scale (cd_scale); heat transfer stays at the engine file's value.
+         The lumped runner has no wave ram, so cd_scale ends up above 1:
+         it stands in for missing breathing physics, not a real valve Cd.
+    repeated, since each step moves the other a little. For a table carb
+    only step 2 runs, with the heat-transfer knob as before."""
+    d = e.d
+    tgt = d.get("target")
+    if not e.cmode:
+        if tgt:
+            e.calibrate(tgt["power_kw"], tgt["rpm"])
+        return {}
+    riding = d.get("riding", {})
+    idle = riding.get("idle_rpm", 1100)
+    rated = tgt["rpm"] if tgt else d.get("rated_rpm", 6000)
+    c_rpm = c_tq = None
+    if veh is not None:
+        from .vehicle import KM_PER_MILE
+        v = anchor_mph * KM_PER_MILE / 3.6
+        g = veh.cruise_gear(e, anchor_mph)
+        c_rpm = veh.rpm(v, g)
+        c_tq = veh.road_power(v) / veh.eta / (c_rpm * 2 * math.pi / 60.0)
+    out = {}
+    for _ in range(n_rounds):
+        out = e.calibrate_carb(idle, rated, c_rpm, c_tq)
+        if tgt:
+            ok, x = e.calibrate(tgt["power_kw"], tgt["rpm"], knob="cd_scale", lo=0.6, hi=2.5)
+            out.update(cd_scale=x, power_fit_ok=ok)
+        if verbose:
+            print(out)
+    out.update(anchor_rpm=c_rpm, anchor_torque=c_tq)
+    return out

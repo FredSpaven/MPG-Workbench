@@ -24,8 +24,32 @@ intake_heating_K: 20
 combustion: {burn_deg: 45, wiebe_a: 5.0, wiebe_m: 2.0, ca50_atdc: 8}
 friction: {A: 0.35, B: 0.006, C: 0.05, Q: 0.001}   # Chen-Flynn, bar and m/s
 exhaust: {dp_rated_bar: 0.08}
-intake: {runner_len_mm: 320, runner_d_mm: 28, loss_k: 1.0}   # carb + manifold + port; length fitted so peak power falls near 8100 rpm
-carb: {type: dellorto_vhb, bore_mm: 26, n_cyl_fed: 1, duty: 0.35}
+intake: {runner_len_mm: 420, runner_d_mm: 28, loss_k: 0.5}   # manifold + port (carb now explicit), ASSUMED; length fitted so peak power falls near 8100 rpm with the carb model
+calibration: {cht: 0.656}  # heat-transfer scale carried over from the table-carb calibration; cd_scale is fitted to 35 CV
+carb:
+  type: dellorto_vhb
+  bore_mm: 26
+  n_cyl_fed: 1
+  circuits:                # crank-angle circuit model; jetting PLACEHOLDERS until the manual (Fri 18 Dec)
+    pilot_jet: 45          # PLACEHOLDER, 1/100 mm
+    main_jet: 102          # PLACEHOLDER, 1/100 mm
+    needle_jet_mm: 2.60    # PLACEHOLDER
+    needle_d0_mm: 2.50     # PLACEHOLDER: straight-section diameter
+    needle_straight_mm: 10 # PLACEHOLDER: generic profile
+    needle_taper: 0.035    # PLACEHOLDER: mm diameter per mm lift, generic
+    clip: 3                # PLACEHOLDER notch (1 = top = leanest)
+    clip_ref: 3
+    notch_mm: 1.0          # ASSUMED typical Dell'Orto
+    cutaway_mm: 4.0        # PLACEHOLDER (slide number 40)
+    cd_gap: 0.65           # ASSUMED, small openings
+    cd_gap_open: 0.85      # ASSUMED, slide fully up
+    needle_mode: ideal     # needle profile unknown: shaped for constant needle-circuit mixture above the straight section
+    ideal_straight_mm: 0.0 # no straight section: a 5 mm one gave a lean pocket at 60 mph that a real needle would be chosen to avoid
+    cruise_phi: 1.10       # ASSUMED anchor for the needle at the 50 mph road-load point
+    cd_jet: 0.75           # ASSUMED
+    float_head_mm: 3.0     # ASSUMED
+    idle_phi: 1.20         # ASSUMED anchor: pilot air bleed fitted to this at idle
+    wot_phi: 1.12          # ASSUMED anchor: best-power jetting (Heywood 1.10-1.20)
 target: {power_kw: 25.7, rpm: 8100, note: "35 CV @ 8100 (moto-data, RealClassic); standard not stated"}
 riding:                  # how the bike is ridden on this carb setup
   min_rpm: 3500          # Dave: below 3,500 rpm is too low on stock twin carbs + short manifolds

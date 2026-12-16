@@ -51,15 +51,29 @@ class FuelMap:
         self.first_min_rpm = riding.get("first_gear_min_rpm", self.min_rpm)
         self.launch_rpm = riding.get("launch_rpm", self.first_min_rpm)
         self.rpms = np.array(rpms or list(range(1000, 9501, 250)), float)
-        fracs = fracs or [0.16, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+        fracs = fracs or engine.load_grid()
         rows = engine.map(list(self.rpms), fracs)
         nf = len(fracs)
         self.tq = np.array([r["torque"] for r in rows]).reshape(-1, nf)
         self.fuel = np.array([r["fuel"] for r in rows]).reshape(-1, nf)
+        self.phi = np.array([r["phi"] for r in rows]).reshape(-1, nf)
+        self.loads = np.array(fracs, float)
+        # interpolation needs torque rising with load in each rpm row; where the
+        # model gives a dip (e.g. a lean pocket), keep the lower-load point
+        for i in range(len(self.rpms)):
+            for j in range(1, nf):
+                if self.tq[i, j] <= self.tq[i, j - 1]:
+                    self.tq[i, j] = self.tq[i, j - 1] + 1e-3
         self.tq_max = self.tq[:, -1]
         self.fuel_closed = self.fuel[:, 0]
         self.idle_rpm = idle_rpm
-        self.idle_fuel = float(np.interp(idle_rpm, self.rpms, self.fuel_closed))
+        self.lean_points = [(float(self.rpms[i]), fracs[j], float(self.phi[i, j]))
+                            for i in range(len(self.rpms)) for j in range(nf)
+                            if self.phi[i, j] < 1.0 and self.tq[i, j] > 0.0]
+        if getattr(engine, "s_idle", None) is not None:
+            self.idle_fuel = engine.point(idle_rpm, engine.s_idle)["fuel"]
+        else:
+            self.idle_fuel = float(np.interp(idle_rpm, self.rpms, self.fuel_closed))
 
     def _row(self, rpm):
         return float(np.interp(rpm, self.rpms, np.arange(len(self.rpms))))

@@ -4,7 +4,7 @@ import copy
 import numpy as np
 
 from . import kernels as K
-from .carbs import Carb
+from .carbs import Carb, SlideCarb
 
 P_AMB = 101325.0
 T_AMB = 293.15
@@ -25,8 +25,15 @@ class Engine:
         self.cr = d["cr"]
         self.vd_cyl = math.pi / 4 * self.B ** 2 * self.S
         self.vd = self.vd_cyl * self.n_cyl
-        c = d.get("carb", {})
-        self.carb = carb or Carb(**c)
+        c = dict(d.get("carb", {}))
+        self.cmode = "circuits" in c
+        if carb is not None:
+            self.carb = carb
+        elif self.cmode:
+            self.carb = SlideCarb(bore_mm=c["bore_mm"], n_cyl_fed=c.get("n_cyl_fed", 1), **c["circuits"])
+        else:
+            self.carb = Carb(**c)
+        self.slide = 1.0
         self.cal = dict(d.get("calibration", {}))
         self.cal.setdefault("cht", 1.0)
         self.cal.setdefault("fric_scale", 1.0)
@@ -90,6 +97,13 @@ class Engine:
         P[K.F_RLEN] = it.get("runner_len_mm", 200.0) / 1000
         P[K.F_RDIA] = it.get("runner_d_mm", 0.9 * v["inlet_d_mm"]) / 1000
         P[K.F_RK] = it.get("loss_k", 1.0)
+        if self.cmode:
+            cb = self.carb
+            P[K.F_CMODE] = 1.0; P[K.F_PAMB] = P_AMB
+            P[K.F_AGAP] = cb.gap_cda(self.slide)
+            P[K.F_APJ] = cb.pilot_cda(); P[K.F_KPIL] = cb.kappa_pilot
+            P[K.F_AME] = cb.main_cda(self.slide); P[K.F_HFL] = cb.float_head_pa()
+            P[K.F_ANEED] = cb.needle_cda(self.slide)
         return P
 
     def _params2(self, rpm, p_im, phi, p_ex, burn):
@@ -129,7 +143,10 @@ class Engine:
     # ------------------------------------------------------------ public
     def point(self, rpm, p_im=None, iters=4):
         """Evaluate one operating point. p_im None = full throttle (manifold
-        pressure set by the carb restriction). Returns a dict."""
+        pressure set by the carb restriction). Returns a dict.
+        For a circuit carb the second argument is the slide opening (0..1)."""
+        if self.cmode:
+            return self._point_carb(rpm, 1.0 if p_im is None else p_im, iters)
         wot = p_im is None
         p = P_AMB - 1500.0 if wot else p_im
         mdot_carb = 0.0
@@ -171,6 +188,130 @@ class Engine:
             self._wot_cache[round(rpm)] = p
         return out
 
+    def _point_carb(self, rpm, slide, iters=4):
+        self.slide = max(0.0, min(1.0, slide))
+        phi = getattr(self, "_phi_last", 1.1)
+        p_ex = P_AMB + 0.04e5
+        cyc_s = rpm / 60.0 * self.cycles_per_rev
+        for i in range(iters):
+            burn = self.burn_deg(rpm, self._xres, phi)
+            P = self._params4(rpm, 0.7 * P_AMB, phi, p_ex, burn)
+            r = K.cycle4(P)
+            self._xres = 0.5 * self._xres + 0.5 * min(max(r[6], 0.02), 0.6)
+            phi_new = r[9]
+            mdot_cyl = max(r[7], 1e-9) * cyc_s
+            p_ex = self.exhaust_p(mdot_cyl * self.n_cyl)
+            if abs(phi_new - phi) < 0.003 and i > 0:
+                phi = phi_new
+                break
+            phi = phi_new
+        self._phi_last = phi
+        imep = r[0]
+        fm = self.fmep(r[3], rpm)
+        bmep = imep - fm
+        torque = bmep * self.vd / (4.0 * math.pi)
+        power = torque * rpm * 2 * math.pi / 60.0
+        fuel = r[5] * cyc_s * self.n_cyl
+        bsfc = fuel * 3.6e9 / power if power > 50 else float("nan")
+        return dict(rpm=rpm, slide=self.slide, p_im=r[10], phi=phi, imep=imep, fmep=fm,
+                    bmep=bmep, torque=torque, power=power, fuel=fuel, bsfc=bsfc,
+                    pmax=r[3], xres=r[6], air_trapped=r[4] * cyc_s * self.n_cyl,
+                    vol_eff=r[7] / (RHO_AMB * self.vd_cyl * (1 + phi / 14.6)),
+                    pmep=r[2], backflow=r[11], pilot_share=r[12])
+
+    def load_grid(self):
+        """Default part-load grid: slide openings for a circuit carb,
+        fractions of WOT manifold pressure otherwise."""
+        if self.cmode:
+            return [0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.13, 0.16, 0.20, 0.25,
+                    0.30, 0.40, 0.50, 0.65, 0.80, 1.0]
+        return [0.16, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+
+    def calibrate_carb(self, idle_rpm, rated_rpm, cruise_rpm=None, cruise_torque=None, n_iter=3):
+        """Fit the unknowns of the circuit carb to assumed anchor mixtures:
+          pilot air-bleed factor  -> idle_phi at idle rpm, zero brake torque
+          needle straight diameter -> cruise_phi at a road-load cruise point
+                                      (only while the jetting is a placeholder)
+          needle/main flow scale  -> wot_phi at rated rpm, full throttle
+        All three targets are assumptions stated in the engine file."""
+        cb = self.carb
+        for _ in range(n_iter):
+            # pilot flow factor: bisection so the idle point (first slide
+            # opening giving zero brake torque at idle rpm) has idle_phi
+            lo, hi = 1e-3, 1.0
+            for _k in range(16):
+                cb.kappa_pilot = (lo * hi) ** 0.5
+                r = self.idle_point(idle_rpm)
+                if r["phi"] > cb.idle_phi:
+                    hi = cb.kappa_pilot
+                else:
+                    lo = cb.kappa_pilot
+            if cb.fit_needle and cruise_rpm:
+                ideal = cb.needle_mode == "ideal"
+                lo, hi = (0.02, 5.0) if ideal else (cb.needle_jet_mm - 0.8, cb.needle_jet_mm - 0.01)
+                for _k in range(18):
+                    x = (lo * hi) ** 0.5 if ideal else 0.5 * (lo + hi)
+                    if ideal:
+                        cb.needle_ann_ref_mm2 = x
+                    else:
+                        cb.needle_d0_mm = x
+                    r = self.solve_slide(cruise_rpm, cruise_torque)
+                    rich = r["phi"] > cb.cruise_phi
+                    # ideal: bigger annulus is richer; profile: fatter needle is leaner
+                    if rich == ideal:
+                        hi = x
+                    else:
+                        lo = x
+            for _k in range(3):
+                w = self.point(rated_rpm, 1.0, iters=6)
+                cb.main_scale *= cb.wot_phi / w["phi"]
+        self.s_idle = self.idle_point(idle_rpm)["slide"]
+        out = dict(kappa_pilot=cb.kappa_pilot, main_scale=cb.main_scale,
+                   needle_d0_mm=cb.needle_d0_mm, needle_ann_ref_mm2=cb.needle_ann_ref_mm2,
+                   s_idle=self.s_idle,
+                   idle_phi=self.point(idle_rpm, self.s_idle)["phi"],
+                   wot_phi=self.point(rated_rpm, 1.0, iters=6)["phi"])
+        if cruise_rpm:
+            out["cruise_phi"] = self.solve_slide(cruise_rpm, cruise_torque)["phi"]
+        return out
+
+    def idle_point(self, rpm, step=0.0025, s_max=0.1):
+        """Smallest slide opening that gives zero brake torque (the lowest
+        crossing; a lean branch at larger openings is ignored)."""
+        prev_s, prev = 0.0, self.point(rpm, 0.0, iters=5)
+        if prev["torque"] >= 0.0:
+            return prev
+        s = step
+        while s <= s_max:
+            r = self.point(rpm, s, iters=5)
+            if r["torque"] >= 0.0:
+                lo, hi = prev_s, s
+                for _ in range(10):
+                    mid = 0.5 * (lo + hi)
+                    r = self.point(rpm, mid, iters=5)
+                    if r["torque"] >= 0.0:
+                        hi = mid
+                    else:
+                        lo = mid
+                return self.point(rpm, hi, iters=5)
+            prev_s = s
+            s += step
+        return r
+
+    def solve_slide(self, rpm, torque_req, tol=0.05):
+        lo, hi = 0.0, 1.0
+        r = None
+        for _ in range(30):
+            mid = 0.5 * (lo + hi)
+            r = self.point(rpm, mid, iters=3)
+            if r["torque"] > torque_req:
+                hi = mid
+            else:
+                lo = mid
+            if abs(r["torque"] - torque_req) < tol:
+                break
+        return r
+
     def wot_pim(self, rpm):
         key = round(rpm)
         if key not in self._wot_cache:
@@ -181,7 +322,12 @@ class Engine:
         return [self.point(n) for n in rpms]
 
     def solve_torque(self, rpm, torque_req, tol=0.05):
-        """Manifold pressure that gives the required brake torque (Nm)."""
+        """Manifold pressure (or slide opening) that gives the required brake torque (Nm)."""
+        if self.cmode:
+            top = self.point(rpm, 1.0)
+            if torque_req > top["torque"]:
+                return None
+            return self.solve_slide(rpm, torque_req, tol)
         hi = self.wot_pim(rpm)
         top = self.point(rpm, None)
         if torque_req > top["torque"]:
@@ -201,6 +347,11 @@ class Engine:
     def map(self, rpms, load_fracs):
         """Part-load map: grid of rpm x manifold-pressure fraction of WOT."""
         rows = []
+        if self.cmode:
+            for n in rpms:
+                for f in load_fracs:
+                    rows.append(self.point(n, f, iters=3))
+            return rows
         for n in rpms:
             pw = self.wot_pim(n)
             for f in load_fracs:
@@ -214,7 +365,7 @@ class Engine:
         def f(x):
             self.cal[knob] = x
             self._wot_cache.clear()
-            return self.point(rpm, None)["power"] / 1000.0 - power_kw
+            return self.point(rpm, None, iters=6)["power"] / 1000.0 - power_kw
         flo, fhi = f(lo), f(hi)
         if flo * fhi > 0:
             # out of range: keep the nearer end and report

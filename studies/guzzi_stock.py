@@ -12,7 +12,16 @@ from bsfcmodel.analysis import dyno, bsfc_map, cruise_table, plot_bsfc_map, CRUI
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "out")
 os.makedirs(OUT, exist_ok=True)
-base_d = load_yaml(os.path.join(ROOT, "engines/guzzi_v35_vhb26.yaml"))
+
+# LEGACY: this study uses the earlier table carb (phi by load band), kept for
+# comparison. The crank-angle circuit carb studies are in guzzi_carb_changes.py.
+def _table_carb(d):
+    d = dict(d)
+    d["carb"] = {"type": "dellorto_vhb", "bore_mm": 26, "n_cyl_fed": 1, "duty": 0.35}
+    d["intake"] = {"runner_len_mm": 320, "runner_d_mm": 28, "loss_k": 1.0}
+    d.pop("calibration", None)
+    return d
+base_d = _table_carb(load_yaml(os.path.join(ROOT, "engines/guzzi_v35_vhb26.yaml")))
 bike_d = load_yaml(os.path.join(ROOT, "engines/bike_guzzi_v35.yaml"))
 TARGET = base_d["target"]
 
