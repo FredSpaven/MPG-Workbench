@@ -18,8 +18,8 @@ def res(e,b):
     v=Vehicle(b); return v.cruise(e,60)['mpg'], wmtc(FuelMap(e),v)['mpg']
 def vd(**kw):
     d=copy.deepcopy(d0); d['valves'].update(kw); return d
-cases=[('Gearing 10% taller (bevel)',d0,dict(b0,final=b0['final']*0.9),0),
-       ('Gearing 20% taller (bevel)',d0,dict(b0,final=b0['final']*0.8),0),
+cases=[('Gearing 10% taller (input pair)',d0,dict(b0,primary=b0['primary']*0.9),0),
+       ('Gearing 20% taller (input pair)',d0,dict(b0,primary=b0['primary']*0.8),0),
        ('Mixture 5% leaner',d0,b0,-0.05),
        ('Mixture 10% leaner',d0,b0,-0.10),
        ('Early IC (35 ABDC)',vd(ic_abdc=35),b0,0),

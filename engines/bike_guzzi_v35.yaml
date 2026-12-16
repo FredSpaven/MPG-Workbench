@@ -4,7 +4,7 @@ rider_kg: 85          # ASSUMED
 cda_m2: 0.50          # ASSUMED: unfaired bike, upright rider
 crr: 0.018            # ASSUMED
 drivetrain_eff: 0.90  # gear primary, gearbox, shaft and bevel (ASSUMED)
-tyre_circ_m: 1.94     # 100/90-18 rear, loaded rolling circumference (calculated)
-primary: 1.846        # 13/24 (Mk1 workshop manual)
-gearbox: [2.727, 1.733, 1.277, 1.045, 0.909]   # Mk1 manual; Mk2 said to differ
+tyre_circ_m: 1.94     # 100/90-18 rear (ultimatespecs, V35 II), loaded rolling circumference (calculated); Dave's actual tyre to confirm
+primary: 1.846        # 13/24 gearbox input pair (Mk1 workshop manual, via earlier thread; not re-checked). Model variants differ here, not in the bevel (Dave)
+gearbox: [2.727, 1.733, 1.277, 1.045, 0.909]   # Mk1 manual; Mk2 to confirm from manual (Fri 18 Dec)
 final: 3.875          # bevel (Mk1 manual)
