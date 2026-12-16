@@ -21,7 +21,17 @@ Open items the model needs from you. Ticked items are answered.
 - [ ] Flywheel and clutch assembly: weight and outside diameter, if known or easy to find (model assumes 0.03 kg m2 at the crank, +-50%)
 - [x] Ignition advance: centrifugal only (Dave). Still needed: the advance curve from the manual (degrees vs rpm)
 - [x] Screen/luggage: no screen; top box fitted, little MPG effect at low speeds (Dave). CdA kept at 0.50
+- [ ] Rolling-resistance data for the tyres, if you can find it (model assumes Crr 0.018; textbook values are vague)
 - [ ] Measured intake length: valve to carb, carb to bellmouth (estimates 120 + 100 mm in use)
 
 ## Later
 - [ ] Measured MPG for the stock setup, after the blind-estimate report
+
+## Open modelling question: WOT power shortfall
+With Sandoval-Heywood friction the model gives 29.2 hp at 8,100 rpm against 32-35 hp claimed.
+Two explanations, not yet separable:
+1. Missing intake/exhaust tuning (ram). Dave feels a noticeable torque gain around the tuned speeds;
+   the model has no wave dynamics, so peaks near tuned rpm are missing.
+2. S-H friction too high at high rpm (fitted on 3-7 litre car engines; piston-skirt term grows with speed).
+Friday's torque figure and rpm should separate them: a torque peak well above the model's at mid rpm
+points to (1); a shortfall growing steadily with rpm points to (2). Part-load MPG is little affected by (1).
