@@ -2,8 +2,9 @@
 
 Method (deliberately simple, quasi-static, 1 s steps):
   wheel force = rolling + aero + (mass x inertia factor) x acceleration
-  gear        = highest gear that keeps rpm >= shift_rpm and can supply the
-                torque with a margin; first gear with clutch slip below that
+  gear        = fixed rule, not the WMTC gearshift prescription: highest gear
+                that keeps rpm >= the setup's minimum riding rpm and can supply
+                the torque within 85% of WOT; first gear with clutch slip below
   fuel        = interpolated from an engine map of fuel rate vs (rpm, torque);
                 overrun (negative torque) uses the closed-throttle fuel rate,
                 because a carburettor keeps feeding through its idle circuit
@@ -43,7 +44,11 @@ def load_trace(path=None, parts=None):
 class FuelMap:
     """Fuel rate (kg/s) as a function of rpm and brake torque, built once."""
 
-    def __init__(self, engine, rpms=None, fracs=None, idle_rpm=1100):
+    def __init__(self, engine, rpms=None, fracs=None, idle_rpm=None):
+        riding = engine.d.get("riding", {})
+        idle_rpm = idle_rpm or riding.get("idle_rpm", 1100)
+        self.min_rpm = riding.get("min_rpm", 2500)
+        self.launch_rpm = riding.get("launch_rpm", self.min_rpm)
         self.rpms = np.array(rpms or list(range(1000, 9501, 250)), float)
         fracs = fracs or [0.16, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
         rows = engine.map(list(self.rpms), fracs)
@@ -73,9 +78,13 @@ class FuelMap:
         return (1 - w) * vals[0] + w * vals[1]
 
 
-def run_cycle(fmap, veh, trace, shift_rpm=2500, launch_rpm=2000, margin=0.85,
+def run_cycle(fmap, veh, trace, shift_rpm=None, launch_rpm=None, margin=0.85,
               inertia_factor=1.05):
-    """Fuel and distance over one speed trace (np.array km/h at 1 s)."""
+    """Fuel and distance over one speed trace (np.array km/h at 1 s).
+    shift_rpm / launch_rpm default to the engine file's riding.min_rpm and
+    riding.launch_rpm (the lowest rpm the setup will pull cleanly from)."""
+    shift_rpm = shift_rpm or fmap.min_rpm
+    launch_rpm = launch_rpm or fmap.launch_rpm
     v = trace / 3.6
     a = np.gradient(v)
     fuel = 0.0; dist = 0.0; missed = 0; gear_time = np.zeros(len(veh.ratios) + 1)

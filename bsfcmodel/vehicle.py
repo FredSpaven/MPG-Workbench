@@ -29,11 +29,22 @@ class Vehicle:
     def rpm(self, v, gear):
         return v / self.circ * 60.0 * self.ratios[gear - 1]
 
+    def cruise_gear(self, engine, mph):
+        """Highest gear that keeps the engine at or above its minimum riding
+        rpm (engine file, riding.min_rpm); first gear if none does."""
+        v = mph * KM_PER_MILE / 3.6
+        min_rpm = engine.d.get("riding", {}).get("min_rpm", 0)
+        for g in range(len(self.ratios), 0, -1):
+            if self.rpm(v, g) >= min_rpm:
+                return g
+        return 1
+
     def cruise(self, engine, mph, gear=None):
-        """Steady-speed operating point in the given gear (top by default).
+        """Steady-speed operating point in the given gear (default: highest
+        gear above the engine's minimum riding rpm).
         Returns dict with rpm, torque, bsfc, l/100km, mpg (imperial), or None
         if the engine cannot hold the speed in that gear."""
-        gear = gear or len(self.ratios)
+        gear = gear or self.cruise_gear(engine, mph)
         v = mph * KM_PER_MILE / 3.6
         n = self.rpm(v, gear)
         p_eng = self.road_power(v) / self.eta

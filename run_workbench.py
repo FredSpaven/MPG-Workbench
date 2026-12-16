@@ -40,19 +40,21 @@ def main(argv):
     for r in full:
         print(f"{r['rpm']:5.0f}   {r['torque']:8.1f}   {r['power'] / 745.7:8.1f}   {r['bsfc']:10.0f}")
 
-    print("\nSteady cruise in top gear (part throttle)")
-    print(" mph   rpm   BSFC g/kWh   mpg (imp)")
+    mr = d.get("riding", {}).get("min_rpm", 0)
+    print(f"\nSteady cruise, highest gear at or above {mr:.0f} rpm (part throttle)")
+    print(" mph  gear   rpm   BSFC g/kWh   mpg (imp)")
     cruise = [v.cruise(e, m) for m in (30, 40, 50, 60, 70)]
     for c in cruise:
         if c.get("ok"):
-            print(f"{c['mph']:4.0f}  {c['rpm']:5.0f}   {c['bsfc']:10.0f}   {c['mpg']:8.1f}")
+            print(f"{c['mph']:4.0f}  {c['gear']:4d}  {c['rpm']:5.0f}   {c['bsfc']:10.0f}   {c['mpg']:8.1f}")
         else:
-            print(f"{c['mph']:4.0f}  {c['rpm']:5.0f}   cannot hold this speed in top gear")
+            print(f"{c['mph']:4.0f}  {c['gear']:4d}  {c['rpm']:5.0f}   cannot hold this speed in this gear")
 
     w = wmtc(FuelMap(e), v, load_trace(os.path.join(BASE, "data", "wmtc_class3-2.csv")))
-    print("\nWMTC class 3-2 (weighted 25/50/25)")
+    print(f"\nWMTC class 3-2 (weighted 25/50/25); fixed shift rule, min {mr:.0f} rpm")
     for p, x in w["parts"].items():
-        print(f"  part {p}: {x['km']:5.2f} km  {x['l100km']:5.2f} l/100 km  {x['mpg']:6.1f} mpg")
+        gt = " ".join(f"{t:.0f}" for t in x["gear_time_s"])
+        print(f"  part {p}: {x['km']:5.2f} km  {x['l100km']:5.2f} l/100 km  {x['mpg']:6.1f} mpg   s in N,1-5: {gt}")
     print(f"  weighted: {w['l100km']:.2f} l/100 km, {w['mpg']:.1f} mpg (imp)")
 
     with open(os.path.join(out_dir, "full_load.csv"), "w", newline="") as f:
