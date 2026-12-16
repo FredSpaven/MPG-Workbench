@@ -76,7 +76,9 @@ for nm, a in [("friction -30%", 0.7), ("friction +30%", 1.3)]:
     d = copy.deepcopy(base_d)
     for k in ("A", "C"):
         d["friction"][k] *= a
-    run_unc(nm, d)
+    # hold the calibration: refitting would let the heat-transfer knob absorb
+    # the friction change and hide its effect (Inner Critic, 2026-12-16)
+    run_unc(nm, d, recal=False)
 for nm, cda in [("CdA 0.40", 0.40), ("CdA 0.60", 0.60)]:
     b = dict(bike_d); b["cda_m2"] = cda
     run_unc(nm, bike=b, recal=False)
