@@ -54,10 +54,14 @@ class Engine:
     def fmep(self, pmax, rpm):
         f = self.d["friction"]
         if f.get("model") == "sandoval_heywood":
-            from .friction import fmep_pa
+            from .friction import fmep_pa, NU_REF as NU_REF_SH
             g = dict(f["geometry"], B=self.B * 1000, S=self.S * 1000, n_cyl=self.n_cyl, cr=self.cr)
             pr = getattr(self, "_p_ratio", 1.0)
-            return fmep_pa(g, rpm, pr, f.get("visc_ratio", 1.0)) * self.cal["fric_scale"] * self.visc_factor
+            # viscosity enters the hydrodynamic terms directly: from the thermal
+            # model's oil temperature when it runs, else the file's fixed ratio
+            nu = getattr(self, "oil_nu_cSt", None)
+            vr = nu / NU_REF_SH if nu else f.get("visc_ratio", 1.0)
+            return fmep_pa(g, rpm, pr, vr) * self.cal["fric_scale"]
         sp = 2.0 * self.S * rpm / 60.0
         fm_bar = (f["A"] + f.get("B", 0.006) * pmax / 1e5 + f["C"] * sp + f.get("Q", 0.0) * sp ** 2)
         return fm_bar * 1e5 * self.cal["fric_scale"] * self.visc_factor

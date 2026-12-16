@@ -19,8 +19,8 @@ Open items the model needs from you. Ticked items are answered.
 - [ ] Rough weight with you aboard, and any fairing or luggage
 - [ ] GPS recording of a ride, with elevation (GPX). Drop it in the routes/ folder; it stays off GitHub
 - [ ] Flywheel and clutch assembly: weight and outside diameter, if known or easy to find (model assumes 0.03 kg m2 at the crank, +-50%)
-- [ ] Ignition advance: centrifugal only, or vacuum advance too? (sets part-load spark timing)
-- [ ] Screen, fairing or luggage fitted when riding (road load is the biggest bike-side unknown)
+- [x] Ignition advance: centrifugal only (Dave). Still needed: the advance curve from the manual (degrees vs rpm)
+- [x] Screen/luggage: no screen; top box fitted, little MPG effect at low speeds (Dave). CdA kept at 0.50
 - [ ] Measured intake length: valve to carb, carb to bellmouth (estimates 120 + 100 mm in use)
 
 ## Later

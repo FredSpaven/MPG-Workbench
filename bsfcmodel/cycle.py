@@ -170,6 +170,24 @@ def run_cycle(fmap, veh, trace, shift_rpm=None, launch_rpm=None, margin=0.85,
             tq = p_eng / (n * 2 * math.pi / 60)
             if tq <= margin * fmap.max_torque(n) or g == 1:
                 chosen = (g, n, tq, p_eng); break
+        if chosen is None and veh.rpm(vi, 1) >= fmap.first_min_rpm:
+            # no gear within the torque margin (hard acceleration at speed):
+            # take the gear with the most wheel force in range; shortfall is
+            # carried or counted as missed
+            best = None
+            for g in range(len(veh.ratios), 0, -1):
+                n = veh.rpm(vi, g)
+                floor = shift_rpm if g > 1 else fmap.first_min_rpm
+                if n < floor or n > fmap.rpms[-1]:
+                    continue
+                f_av = fmap.max_torque(n) * veh.ratios[g - 1]
+                if best is None or f_av > best[0]:
+                    fw = wheel_force(g)
+                    pw = fw * vi
+                    p_eng = pw / veh.eta if pw > 0 else pw * veh.eta
+                    best = (f_av, (g, n, p_eng / (n * 2 * math.pi / 60), p_eng))
+            if best:
+                chosen = best[1]
         if chosen is None:
             # below the first-gear floor: slip the clutch at launch_rpm
             n = max(veh.rpm(vi, 1), launch_rpm)

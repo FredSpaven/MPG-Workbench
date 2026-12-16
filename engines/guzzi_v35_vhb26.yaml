@@ -22,7 +22,28 @@ head_area_factor: 1.15
 wall_T_K: 450
 intake_heating_K: 20
 combustion: {burn_deg: 45, wiebe_a: 5.0, wiebe_m: 2.0, ca50_atdc: 8}
-friction: {A: 0.35, B: 0.006, C: 0.05, Q: 0.001}   # Chen-Flynn, bar and m/s
+friction:                # Sandoval-Heywood component model (Dave chose it, 2026-12-16); bsfcmodel/friction.py
+  model: sandoval_heywood
+  visc_ratio: 1.99       # 20W-50 at 95 C over the reference 10W-30 at 90 C; used only when the thermal model is off
+  geometry:              # ASSUMED journal sizes as bore fractions (Sandoval defaults); V35 figures welcome
+    main_d: 44.0         # mm
+    main_l: 16.5
+    n_main: 2
+    rod_d: 39.0
+    rod_l: 14.5
+    n_rod_bearings: 2
+    cam_bearings: 2      # single central camshaft (pushrod V-twin)
+    n_valves: 4
+    lift: 7.25           # mean of the valve lifts above
+    valvetrain: ohv
+    follower: flat
+    aux_scale: 0.6       # ASSUMED: the source's auxiliaries are oil pump + water pump + alternator; V35 is air-cooled,
+                         # so the water pump is removed. No published split found; 0.6 is a guess (+-0.2)
+  # Chen-Flynn option kept: model omitted gives A 0.35, B 0.006, C 0.05, Q 0.001 bar
+  A: 0.35
+  B: 0.006
+  C: 0.05
+  Q: 0.001
 exhaust: {dp_rated_bar: 0.08}
 intake: {runner_len_mm: 220, runner_d_mm: 28, loss_k: 0.5}   # Dave's estimate: ~120 valve-to-carb + ~100 carb-to-bellmouth; loss ASSUMED
 calibration: {cht: 1.0, cd_scale: 1.05}   # nominal Woschni heat transfer; plausible valve flow. NOT fitted to power (Dave, 2026-12-16)

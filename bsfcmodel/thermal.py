@@ -67,7 +67,9 @@ class Thermal:
     def apply(self, engine, metal_C):
         amb = engine.t_amb - 273.15
         engine.wall_T_K = metal_C + 273.15
-        engine.visc_factor = self.visc_factor(self.oil_C(metal_C, amb))
+        oil = self.oil_C(metal_C, amb)
+        engine.visc_factor = self.visc_factor(oil)   # used by the Chen-Flynn friction option
+        engine.oil_nu_cSt = self.nu(oil)             # used by Sandoval-Heywood
 
     def metal_from(self, q_in, v, amb_C):
         return amb_C + q_in / self.ua(v)

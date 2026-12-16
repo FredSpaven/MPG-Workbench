@@ -24,6 +24,7 @@ VALVETRAIN = {   # C_ff, C_rf, C_oh, C_om (Table 4.2)
     "ohv": (400, 0.5, 0.5, 32.1),
 }
 K_RING = 2.38e-2
+NU_REF = 10.6   # cSt: the reference 10W-30 at 90 C
 
 
 def components(g, rpm, p_ratio, visc_ratio=1.0):
@@ -49,6 +50,7 @@ def components(g, rpm, p_ratio, visc_ratio=1.0):
     foll = cff * (1 + 500 / n) * nv / (s * nc) if g.get("follower", "flat") == "flat" else crf * n * nv / (s * nc)
     osc = coh * v * lv ** 1.5 * math.sqrt(n) * nv / (b * s * nc) + com * (1 + 500 / n) * lv * nv / (s * nc)
     aux = 6.23 + 5.22e-3 * n - 1.79e-7 * n * n if g.get("aux", "patton") == "patton" else float(g["aux"])
+    aux *= g.get("aux_scale", 1.0)   # e.g. < 1 for an engine with no water pump
     return {
         "crank bearings + seals": seals + mains + turb,
         "piston skirt": skirt,
