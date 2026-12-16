@@ -35,11 +35,13 @@ def main(argv):
     print(f"\n{e.name}\n{v.name}\n")
 
     full = [e.point(n) for n in range(2000, 9501, 500)]
+    print("Full throttle (WOT)")
     print(" rpm   torque Nm   power hp   BSFC g/kWh")
     for r in full:
         print(f"{r['rpm']:5.0f}   {r['torque']:8.1f}   {r['power'] / 745.7:8.1f}   {r['bsfc']:10.0f}")
 
-    print("\n mph   rpm   BSFC g/kWh   mpg (imp)")
+    print("\nSteady cruise in top gear (part throttle)")
+    print(" mph   rpm   BSFC g/kWh   mpg (imp)")
     cruise = [v.cruise(e, m) for m in (30, 40, 50, 60, 70)]
     for c in cruise:
         if c.get("ok"):
