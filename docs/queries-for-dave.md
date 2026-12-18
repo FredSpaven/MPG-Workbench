@@ -13,6 +13,9 @@ Open items the model needs from you. Ticked items are answered.
 
 ## On the bike
 - [ ] Oil grade (model uses 20W-50 as a placeholder)
+- [~] IR readings, first set (Dave, 18 Dec): after an 18-mile rural commute ending with ~1 mile at 30-40 mph,
+      ambient 9 C, dry: cylinders LH 99 C / RH 92 C, sump 58 C. Still wanted: where on each part
+      (fin tip, barrel, head near plug), and the surface finish (bare alloy reads low on IR, painted/black is reliable).
 - [ ] IR readings after a steady run of 15 minutes or more: head (near the plug) and sump.
       Two runs: about 30 mph and about 50-60 mph. Note ambient temperature, gear and speedo reading.
 - [ ] Tyre sizes fitted, front and rear
