@@ -62,8 +62,9 @@ def cycle(e, v, th, min_rpm=None):
 
 res = {}
 e0, v0, cal0 = setup(Engine, d_vhb)
+wot0 = wot(e0)    # before the thermal model touches the oil state, so both setups compare at the file's fixed viscosity
 th = Thermal(d_vhb["cooling"]); th.size(e0, v0)
-res["stock"] = dict(cal=cal0, wot=wot(e0), cruise=cruise(e0, v0, th),
+res["stock"] = dict(cal=cal0, wot=wot0, cruise=cruise(e0, v0, th),
                     wmtc_3500=cycle(e0, v0, th))
 print("stock done", res["stock"]["wmtc_3500"])
 
