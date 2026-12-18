@@ -1,7 +1,37 @@
 base: guzzi_v35_vhb26.yaml
 name: "Moto Guzzi V35 Mk2, single Keihin CVK30, long 1-into-2 manifold"
-carb: {type: keihin_cvk, bore_mm: 30, n_cyl_fed: 2, duty: 0.65, manifold_k: 1.5, manifold_d_mm: 26}
-intake_heating_K: 25     # long manifold picks up a little more heat (ASSUMED)
-intake: {runner_len_mm: 450, runner_d_mm: 26, loss_k: 1.5}   # long 1-into-2, ASSUMED
-calibration_from: guzzi_v35_vhb26.yaml
-riding: {min_rpm: 3500, first_gear_min_rpm: 2500, launch_rpm: 2500, idle_rpm: 1875}   # PLACEHOLDER: Dave says it runs much lower on the Keihin; figure to come
+firing_offset_deg: 270   # 90-degree V-twin, common crankpin: firing intervals 270/450
+intake:                  # Dave, 2026-12-18: assume 300 mm runner to each cylinder, 300 mm vee to carb
+  branch_len_mm: 300     # Dave (assumption to use)
+  branch_d_mm: 38        # Dave, 2026-12-18: 38 mm throughout (from memory)
+  branch_k: 0.5          # ASSUMED, same loss as the stock runner
+  common_len_mm: 400     # 300 vee-to-carb (Dave) + 100 carb body and mouth, same as Dave's stock carb-to-bellmouth estimate
+  common_d_mm: 38        # Dave, 2026-12-18 (carb body itself 30 mm)
+  common_k: 1.0          # ASSUMED: pipe 0.5 + Y-junction 0.5
+carb:
+  type: keihin_cvk
+  bore_mm: 30
+  n_cyl_fed: 2
+  cv:                    # all ASSUMED until Dave measures diaphragm, spring and needle
+    thr_closed_deg: 8.0
+    shaft_mm: 5.0
+    thr_leak_mm2: 1.0
+    cd_thr: 0.80
+    cd_venturi: 0.85
+    diaphragm_d_mm: 50.0
+    lift_start_kpa: 0.35   # piston weight + spring preload over diaphragm area
+    lift_full_kpa: 0.90    # chosen so the piston reaches full lift near peak power
+    lift_min_mm: 2.0       # slide stop (Dave is adjusting this)
+    lift_max_mm: 22.0
+    tau_ms: 25.0
+    pilot_jet_mm: 0.35     # Dave: pilot 35 (Keihin numbers ~ 1/100 mm; flow factor fitted, so size cancels)
+    main_jet_mm: 1.60      # Dave: main 160 (Keihin numbers ~ 1/100 mm, ASSUMED conversion)
+    needle_mode: ideal     # same treatment as the stock carbs: needle shaped for constant mixture
+    lift_ref_mm: 5.0
+    needle_raise_mm: 0.0
+    cd_jet: 0.75
+    float_head_mm: 3.0
+    idle_phi: 1.20         # same anchors as the stock carbs (ASSUMED)
+    cruise_phi: 1.10
+    wot_phi: 1.12
+riding: {min_rpm: 2000, first_gear_min_rpm: 2500, launch_rpm: 2500, idle_rpm: 1875}   # Dave: pulls cleanly to ~2,000 rpm (25 mph in top); first-gear and clutch figures as stock
