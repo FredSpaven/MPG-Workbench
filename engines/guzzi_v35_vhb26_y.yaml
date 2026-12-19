@@ -1,0 +1,14 @@
+base: guzzi_v35_vhb26.yaml
+name: "Moto Guzzi V35 Mk2, single Dell'Orto VHB 26 on the long Y-manifold"
+firing_offset_deg: 270
+intake:                  # same manifold as the Keihin setup (Dave: 300 + 300 mm, 38 mm bore)
+  branch_len_mm: 300
+  branch_d_mm: 38
+  branch_k: 0.5          # ASSUMED
+  common_len_mm: 400     # 300 vee-to-carb + 100 carb body and mouth (Dave's stock estimate)
+  common_d_mm: 38
+  common_k: 1.0          # ASSUMED
+# carb: one of the stock VHB 26 (circuits inherited from the base file), feeding both cylinders;
+# jetting fitted to the same anchors (idle 1.20, 50 mph 1.10, WOT 1.12)
+riding: {min_rpm: 2000, first_gear_min_rpm: 2500, launch_rpm: 2500, idle_rpm: 1875}   # ASSUMED as the Keihin (same manifold); not ridden. 3,500 also reported
+calibration_rounds: 6   # needle and main fits interact more on this setup; 6 rounds bring the 50 mph anchor within 0.01

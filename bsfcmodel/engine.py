@@ -255,7 +255,7 @@ class Engine:
         for _ in range(n_iter):
             # pilot flow factor: bisection so the idle point (first slide
             # opening giving zero brake torque at idle rpm) has idle_phi
-            lo, hi = 1e-3, 1.0
+            lo, hi = 1e-5, 1.0
             for _k in range(16):
                 cb.kappa_pilot = (lo * hi) ** 0.5
                 r = self.idle_point(idle_rpm)
