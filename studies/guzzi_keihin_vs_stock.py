@@ -17,7 +17,7 @@ from bsfcmodel.cycle import thermal_maps, wmtc_thermal
 
 FAST = "--fast" in sys.argv
 MPH = (25, 30, 40, 50, 60, 70)
-FIT_KEYS = ("kappa_pilot", "main_scale", "needle_ann_ref_mm2", "needle_d0_mm")
+FIT_KEYS = ("kappa_pilot", "main_scale", "needle_ann_ref_mm2", "needle_d0_mm", "needle_flow")
 
 b = load_yaml(os.path.join(ROOT, "engines/bike_guzzi_v35.yaml"))
 d_vhb = load_yaml(os.path.join(ROOT, "engines/guzzi_v35_vhb26.yaml"))
@@ -95,8 +95,8 @@ def variant(base_d, fit, carb_changes, recal=False):
 
 
 res["needle"] = {
-    "ideal needle (as calibrated)": variant(d_cv, FIT1, {}),
-    "taper needle, generic profile": variant(d_cv, FIT1, {"base": dict(needle_mode="profile")}, recal=True),
+    "measured taper (Dave)": variant(d_cv, FIT1, {}),
+    "ideal needle shape (earlier answer)": variant(d_cv, FIT1, {"base": dict(raise_from_taper=False)}),
     "spring 30% softer": variant(d_cv, FIT1, {"base": dict(lift_start_kpa=0.245, lift_full_kpa=0.63)}, recal=True),
     "spring 30% stiffer": variant(d_cv, FIT1, {"base": dict(lift_start_kpa=0.455, lift_full_kpa=1.17)}, recal=True),
 }
@@ -119,7 +119,7 @@ print(f"\nWMTC: stock (3,500 rpm rule) {s['wmtc_3500']:.1f}; keihin 3,500 rule {
 print("\nNeedle raised 0.5 mm:")
 for name, r in res["needle"].items():
     row = []
-    for m in (30, 50, 70):
+    for m in (25, 30, 40, 50, 60, 70):
         a, c = r["base"]["cruise"].get(m), r["raised"]["cruise"].get(m)
         if a and c:
             row.append(f"{m} mph {100 * (c['mpg'] / a['mpg'] - 1):+5.1f}% (phi {a['phi']:.2f}->{c['phi']:.2f})")

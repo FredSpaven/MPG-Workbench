@@ -36,7 +36,9 @@ from .kernels import (R_GAS, LHV, AFR_ST, gamma_of, orifice, piston_x, lift_prof
 (W_ATHR, W_BORE, W_CDV, W_AD, W_F0, W_KSPR, W_HMIN, W_HMAX, W_TAU, W_H0) = range(38, 48)
 # fuel: pilot CdA, pilot factor, main jet CdA, float head, needle mode + params
 (W_APJ, W_KPIL, W_AMJ, W_HFL, W_NMODE, W_NREF, W_HREF, W_SHIM, W_NJ, W_ND0, W_NSTR, W_NTAP, W_MSC, W_CDJ) = range(48, 62)
-W_NPAR = 62
+W_NFAC = 62          # needle-circuit flow factor (air bleed, jet Cd), measured-needle mode
+W_SHG = 63           # 1: ideal needle shape, but a raise changes it as the measured taper would
+W_NPAR = 64
 
 
 @njit(cache=True)
@@ -58,6 +60,14 @@ def needle_annulus(P, h):
     x = h + P[W_SHIM]
     if P[W_NMODE] < 0.5:
         a_ref = seg_area(P[W_BORE], P[W_HREF]) + 1e-6
+        if P[W_SHG] > 0.5:
+            # shape from the ideal needle, raise from the measured taper:
+            # annulus x (measured annulus at h + shim) / (measured annulus at h)
+            d1 = P[W_ND0] - P[W_NTAP] * h
+            d2 = P[W_ND0] - P[W_NTAP] * x
+            a1 = P[W_NJ] * P[W_NJ] - d1 * d1
+            a2 = P[W_NJ] * P[W_NJ] - d2 * d2
+            return P[W_NREF] * (seg_area(P[W_BORE], h) + 1e-6) / a_ref * max(a2, 1e-12) / max(a1, 1e-12)
         return P[W_NREF] * (seg_area(P[W_BORE], x) + 1e-6) / a_ref
     if x <= P[W_NSTR]:
         d = P[W_ND0]
@@ -65,15 +75,21 @@ def needle_annulus(P, h):
         d = P[W_ND0] - P[W_NTAP] * (x - P[W_NSTR])
         if d < 0.0005:
             d = 0.0005
-    a = math.pi / 4.0 * (P[W_NJ] * P[W_NJ] - d * d)
+    a = math.pi / 4.0 * (P[W_NJ] * P[W_NJ] - d * d) * P[W_NFAC]
     return max(a, 1e-12)
 
 
 @njit(cache=True)
 def main_cda(P, h):
     a_ann = needle_annulus(P, h)
-    a_mj = P[W_AMJ]
-    return P[W_CDJ] * P[W_MSC] / math.sqrt(1.0 / (a_ann * a_ann) + 1.0 / (a_mj * a_mj))
+    if P[W_NMODE] < 0.5:
+        # ideal needle: the fitted scale applies to the whole needle/main path
+        a_mj = P[W_AMJ]
+        return P[W_CDJ] * P[W_MSC] / math.sqrt(1.0 / (a_ann * a_ann) + 1.0 / (a_mj * a_mj))
+    # measured needle: the annulus is real geometry, so the WOT fit scales the
+    # main jet only (Keihin jet numbers are flow ratings, not diameters)
+    a_mj = P[W_AMJ] * P[W_MSC]
+    return P[W_CDJ] / math.sqrt(1.0 / (a_ann * a_ann) + 1.0 / (a_mj * a_mj))
 
 
 @njit(cache=True)

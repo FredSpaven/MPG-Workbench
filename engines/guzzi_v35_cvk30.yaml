@@ -26,8 +26,15 @@ carb:
     tau_ms: 25.0
     pilot_jet_mm: 0.35     # Dave: pilot 35 (Keihin numbers ~ 1/100 mm; flow factor fitted, so size cancels)
     main_jet_mm: 1.60      # Dave: main 160 (Keihin numbers ~ 1/100 mm, ASSUMED conversion)
-    needle_mode: ideal     # same treatment as the stock carbs: needle shaped for constant mixture
-    lift_ref_mm: 5.0
+    needle_mode: ideal     # needle shaped for constant mixture, as on the stock carbs. Dave's measured taper with this simple
+                           # metering gives phi 1.8 at 25 mph and 0.84 at 70 mph, which a bike that rides well cannot have, so the
+                           # model lacks something in the needle circuit (venturi shape, jet height, air bleed); see report
+    raise_from_taper: true # a needle raise acts through Dave's measured taper, not the ideal shape
+    needle_jet_mm: 2.60    # Dave (2026-12-19)
+    needle_taper: 0.0227   # Dave: 2.0 mm at the tip to 2.5 mm 22 mm up, linear, whole working range
+    needle_straight_mm: 0.0
+    needle_d0_mm: 2.50     # ASSUMED clip: 2.5 mm section in the jet with the piston down, 2.0 mm tip at 22 mm lift
+    lift_ref_mm: 5.0       # ideal-needle mode only
     needle_raise_mm: 0.0
     cd_jet: 0.75
     float_head_mm: 3.0

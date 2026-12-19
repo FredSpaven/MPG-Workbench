@@ -46,6 +46,8 @@ class CVCarb:
     needle_d0_mm: float = 2.50
     needle_straight_mm: float = 6.0
     needle_taper: float = 0.030
+    raise_from_taper: bool = False   # ideal shape, but needle_raise_mm acts through the measured taper
+    needle_flow: float = 1.0         # measured-needle mode: flow factor on the annulus (air bleed, Cd), fitted to cruise_phi
     cd_jet: float = 0.75
     float_head_mm: float = 3.0
     kappa_pilot: float = 0.1
@@ -108,6 +110,8 @@ class CVCarb:
         P[KT.W_NTAP] = self.needle_taper
         P[KT.W_MSC] = self.main_scale * self.trim
         P[KT.W_CDJ] = self.cd_jet
+        P[KT.W_NFAC] = self.needle_flow
+        P[KT.W_SHG] = 1.0 if self.raise_from_taper else 0.0
 
 
 class EngineCV(Engine):
@@ -199,6 +203,30 @@ class EngineCV(Engine):
         # butterfly openings; area rises roughly with s^2 near closed
         return [0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.13, 0.16, 0.20, 0.25,
                 0.30, 0.40, 0.50, 0.65, 0.80, 1.0]
+
+    def calibrate_carb(self, idle_rpm, rated_rpm, cruise_rpm=None, cruise_torque=None, n_iter=3):
+        """As Engine.calibrate_carb, except that with a measured needle
+        (profile mode) the needle position stays as given and the cruise
+        anchor fits the needle-circuit flow factor instead."""
+        cb = self.carb
+        if cb.needle_mode == "ideal":
+            return super().calibrate_carb(idle_rpm, rated_rpm, cruise_rpm, cruise_torque, n_iter)
+        fit = cb.fit_needle
+        cb.fit_needle = False
+        for _ in range(n_iter):
+            if fit and cruise_rpm:
+                lo, hi = 0.02, 5.0
+                for _k in range(18):
+                    cb.needle_flow = (lo * hi) ** 0.5
+                    r = self.solve_slide(cruise_rpm, cruise_torque)
+                    if r["phi"] > cb.cruise_phi:
+                        hi = cb.needle_flow
+                    else:
+                        lo = cb.needle_flow
+            out = super().calibrate_carb(idle_rpm, rated_rpm, cruise_rpm, cruise_torque, n_iter=1)
+        cb.fit_needle = fit
+        out["needle_flow"] = cb.needle_flow
+        return out
 
 
 def make_engine(d):
