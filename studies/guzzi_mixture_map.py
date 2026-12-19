@@ -32,13 +32,13 @@ THR_CLOSED = 8.0
 
 
 def grid(e):
-    phi = np.full((len(OPEN), len(RPMS)), np.nan); tq = np.full_like(phi, np.nan)
+    phi = np.full((len(OPEN), len(RPMS)), np.nan); tq = np.full_like(phi, np.nan); bsfc = np.full_like(phi, np.nan)
     for j, n in enumerate(RPMS):
         e._phi_last = 1.1
         for i, s in enumerate(OPEN):
             r = e.point(n, s, iters=4)
-            phi[i, j] = r["phi"]; tq[i, j] = r["torque"]
-    return phi, tq
+            phi[i, j] = r["phi"]; tq[i, j] = r["torque"]; bsfc[i, j] = r["bsfc"]
+    return phi, tq, bsfc
 
 
 def road_load(e, v):
@@ -47,7 +47,7 @@ def road_load(e, v):
         vel = n / 60.0 / v.ratios[-1] * v.circ
         tq = v.road_power(vel) / v.eta / (n * 2 * math.pi / 60.0)
         r = e.solve_slide(n, tq)
-        pts.append((n, e.slide, vel * 3.6 / KM_PER_MILE))
+        pts.append((n, e.slide, vel * 3.6 / KM_PER_MILE, tq))
     return pts
 
 
@@ -57,8 +57,8 @@ PLOT_ONLY = "--plot-only" in sys.argv and os.path.exists(JS)
 for title, cls, f, ylab in ([] if PLOT_ONLY else SETUPS):
     d = load_yaml(os.path.join(ROOT, "engines", f))
     e = cls(d); v = Vehicle(b); sync_ambient(e, v); calibrate_all(e, v)
-    phi, tq = grid(e)
-    data[title] = dict(phi=phi.tolist(), torque=tq.tolist(), road=road_load(e, v), ylab=ylab,
+    phi, tq, bsfc = grid(e)
+    data[title] = dict(phi=phi.tolist(), torque=tq.tolist(), bsfc=bsfc.tolist(), vd=e.vd, road=road_load(e, v), ylab=ylab,
                        min_rpm=d["riding"]["min_rpm"])
     print(title, "done")
 
@@ -90,7 +90,7 @@ for ax, (title, _, _, _) in zip(axs, SETUPS):
     ax.contour(X, Y, tq, levels=[0.0], colors="#555", linewidths=0.6)
     rl = s["road"]
     ax.plot([p[0] for p in rl], [p[1] for p in rl], color="#111", lw=2, ls="--")
-    for n, sl, mph in rl:
+    for n, sl, mph, _ in rl:
         if n in (2500, 3500, 4500, 5500, 6500):
             ax.annotate(f"{mph:.0f} mph", (n, sl), xytext=(3, 5), textcoords="offset points", fontsize=7.5, color="#111",
                         bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.75))
