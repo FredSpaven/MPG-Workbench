@@ -91,6 +91,7 @@ def calibrate_all(e, veh=None, anchor_mph=50, n_rounds=2, verbose=False):
         c_rpm = veh.rpm(v, g)
         c_tq = veh.road_power(v) / veh.eta / (c_rpm * 2 * math.pi / 60.0)
     out = {}
+    n_rounds = d.get("calibration_rounds", n_rounds)
     for _ in range(n_rounds):
         out = e.calibrate_carb(idle, rated, c_rpm, c_tq)
         if tgt and d.get("calibrate_power", True):

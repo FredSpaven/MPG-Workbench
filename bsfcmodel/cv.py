@@ -16,7 +16,7 @@ import numpy as np
 
 from . import kernels_twin as KT
 from .engine import Engine
-from .carbs import segment_area
+from .carbs import segment_area, SlideCarb
 
 
 @dataclass
@@ -112,6 +112,37 @@ class CVCarb:
         P[KT.W_CDJ] = self.cd_jet
         P[KT.W_NFAC] = self.needle_flow
         P[KT.W_SHG] = 1.0 if self.raise_from_taper else 0.0
+        P[KT.W_CVMODE] = 1.0
+
+
+class SlideCarbY(SlideCarb):
+    """One slide carb (Dell'Orto VHB style) feeding both cylinders through the
+    Y-manifold: same circuits and fitted unknowns as SlideCarb, run in the
+    twin kernel with the slide lift fixed by the throttle."""
+    lift_min_mm = 0.0
+
+    def _fill(self, P, s):
+        P[KT.W_CVMODE] = 0.0
+        P[KT.W_ATHR] = 1.0                         # no butterfly: the slide is the throttle
+        P[KT.W_BORE] = self.bore_mm / 1000.0
+        P[KT.W_CDV] = self._cd(s)
+        P[KT.W_H0] = self.lift_mm(s) / 1000.0
+        P[KT.W_CUT] = self.cutaway_mm / 1000.0
+        P[KT.W_HMIN] = 0.0; P[KT.W_HMAX] = self.bore_mm / 1000.0
+        P[KT.W_TAU] = 0.025; P[KT.W_AD] = 0.0; P[KT.W_F0] = 0.0; P[KT.W_KSPR] = 0.0
+        P[KT.W_APJ] = self.pilot_cda()
+        P[KT.W_KPIL] = self.kappa_pilot
+        P[KT.W_AMJ] = math.pi / 4.0 * (self.main_jet / 1e5) ** 2
+        P[KT.W_HFL] = self.float_head_pa()
+        if self.needle_mode != "ideal":
+            raise ValueError("SlideCarbY supports the ideal needle only")
+        P[KT.W_NMODE] = 0.0
+        P[KT.W_NREF] = self.needle_ann_ref_mm2 * 1e-6
+        P[KT.W_HREF] = (max(self.lift_mm(self.s_ref), self.ideal_straight_mm) + self.cutaway_mm) / 1000.0
+        P[KT.W_SHIM] = (self.clip - self.clip_ref) * self.notch_mm / 1000.0
+        P[KT.W_MSC] = self.main_scale * self.trim
+        P[KT.W_CDJ] = self.cd_jet
+        P[KT.W_SHG] = 0.0; P[KT.W_NFAC] = 1.0
 
 
 class EngineCV(Engine):
@@ -121,7 +152,11 @@ class EngineCV(Engine):
 
     def __init__(self, d):
         c = dict(d["carb"])
-        carb = CVCarb(bore_mm=c.get("bore_mm", 30.0), **c.get("cv", {}))
+        if "circuits" in c:
+            carb = SlideCarbY(bore_mm=c["bore_mm"], **c["circuits"])
+            carb.n_cyl_fed = 2
+        else:
+            carb = CVCarb(bore_mm=c.get("bore_mm", 30.0), **c.get("cv", {}))
         super().__init__(d, carb=carb)
         self.cmode = True
         self._lift_last = carb.lift_min_mm / 1000.0
@@ -155,8 +190,8 @@ class EngineCV(Engine):
         P[KT.W_KC] = it.get("common_k", 1.0)
         P[KT.W_OFF] = d.get("firing_offset_deg", 270.0)
         P[KT.W_PAMB] = self.p_amb
-        self.carb._fill(P, self.slide)
         P[KT.W_H0] = self._lift_last
+        self.carb._fill(P, self.slide)
         return P
 
     def _point_carb(self, rpm, slide, iters=4):
@@ -170,7 +205,7 @@ class EngineCV(Engine):
             burn = self.burn_deg(rpm, self._xres, phi)
             r = KT.cycle4_twin_cv(self._paramsW(rpm, phi, p_ex, burn))
             self._xres = 0.5 * self._xres + 0.5 * min(max(r[6], 0.02), 0.6)
-            dlift = abs(r[13] - self._lift_last)
+            dlift = abs(r[13] - self._lift_last) if isinstance(self.carb, CVCarb) else 0.0
             self._lift_last = r[13]
             phi_new = r[9]
             mdot_cyl = max(r[7], 1e-9) * cyc_s
@@ -231,6 +266,6 @@ class EngineCV(Engine):
 
 def make_engine(d):
     """Engine or EngineCV, from the engine file."""
-    if "cv" in d.get("carb", {}):
+    if "cv" in d.get("carb", {}) or "branch_len_mm" in d.get("intake", {}):
         return EngineCV(d)
     return Engine(d)

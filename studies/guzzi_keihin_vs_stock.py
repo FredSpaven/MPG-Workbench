@@ -22,6 +22,8 @@ FIT_KEYS = ("kappa_pilot", "main_scale", "needle_ann_ref_mm2", "needle_d0_mm", "
 b = load_yaml(os.path.join(ROOT, "engines/bike_guzzi_v35.yaml"))
 d_vhb = load_yaml(os.path.join(ROOT, "engines/guzzi_v35_vhb26.yaml"))
 d_cv = load_yaml(os.path.join(ROOT, "engines/guzzi_v35_cvk30.yaml"))
+d_sy = load_yaml(os.path.join(ROOT, "engines/guzzi_v35_vhb26_y.yaml"))
+NO_NEEDLE = "--no-needle" in sys.argv
 
 
 def setup(cls, d):
@@ -74,6 +76,11 @@ res["keihin"] = dict(cal=cal1, wot=wot(e1), cruise=cruise(e1, v1, th),
                      wmtc_3500=cycle(e1, v1, th, 3500), wmtc_2000=cycle(e1, v1, th, 2000))
 print("keihin done", res["keihin"]["wmtc_3500"], res["keihin"]["wmtc_2000"])
 
+e2, v2, cal2 = setup(EngineCV, d_sy)
+res["vhb_y"] = dict(cal=cal2, wot=wot(e2), cruise=cruise(e2, v2, th),
+                    wmtc_3500=cycle(e2, v2, th, 3500), wmtc_2000=cycle(e2, v2, th, 2000))
+print("single VHB on Y done", res["vhb_y"]["wmtc_3500"], res["vhb_y"]["wmtc_2000"])
+
 
 def variant(base_d, fit, carb_changes, recal=False):
     d = copy.deepcopy(base_d)
@@ -94,7 +101,11 @@ def variant(base_d, fit, carb_changes, recal=False):
     return dict(base=base, raised=raised, fit=fit)
 
 
-res["needle"] = {
+JS = os.path.join(ROOT, "out", "guzzi_keihin_vs_stock.json")
+if NO_NEEDLE and os.path.exists(JS):
+    res["needle"] = json.load(open(JS))["needle"]
+else:
+  res["needle"] = {
     "measured taper (Dave)": variant(d_cv, FIT1, {}),
     "ideal needle shape (earlier answer)": variant(d_cv, FIT1, {"base": dict(raise_from_taper=False)}),
     "spring 30% softer": variant(d_cv, FIT1, {"base": dict(lift_start_kpa=0.245, lift_full_kpa=0.63)}, recal=True),

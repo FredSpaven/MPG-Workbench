@@ -38,7 +38,9 @@ from .kernels import (R_GAS, LHV, AFR_ST, gamma_of, orifice, piston_x, lift_prof
 (W_APJ, W_KPIL, W_AMJ, W_HFL, W_NMODE, W_NREF, W_HREF, W_SHIM, W_NJ, W_ND0, W_NSTR, W_NTAP, W_MSC, W_CDJ) = range(48, 62)
 W_NFAC = 62          # needle-circuit flow factor (air bleed, jet Cd), measured-needle mode
 W_SHG = 63           # 1: ideal needle shape, but a raise changes it as the measured taper would
-W_NPAR = 64
+W_CVMODE = 64        # 1: CV piston (lift from force balance); 0: slide carb (lift fixed by the throttle)
+W_CUT = 65           # slide cutaway (m): the needle jet sees lift + cutaway; 0 for the CV
+W_NPAR = 66
 
 
 @njit(cache=True)
@@ -57,17 +59,17 @@ def needle_annulus(P, h):
     in proportion to the venturi area at (lift + shim), so the needle circuit
     alone holds a constant mixture; mode 1 'profile': straight section then
     linear taper. The shim (needle raised) adds to the lift seen by the needle."""
-    x = h + P[W_SHIM]
+    x = h + P[W_SHIM] + P[W_CUT]
     if P[W_NMODE] < 0.5:
         a_ref = seg_area(P[W_BORE], P[W_HREF]) + 1e-6
         if P[W_SHG] > 0.5:
             # shape from the ideal needle, raise from the measured taper:
             # annulus x (measured annulus at h + shim) / (measured annulus at h)
             d1 = P[W_ND0] - P[W_NTAP] * h
-            d2 = P[W_ND0] - P[W_NTAP] * x
+            d2 = P[W_ND0] - P[W_NTAP] * (h + P[W_SHIM])
             a1 = P[W_NJ] * P[W_NJ] - d1 * d1
             a2 = P[W_NJ] * P[W_NJ] - d2 * d2
-            return P[W_NREF] * (seg_area(P[W_BORE], h) + 1e-6) / a_ref * max(a2, 1e-12) / max(a1, 1e-12)
+            return P[W_NREF] * (seg_area(P[W_BORE], h + P[W_CUT]) + 1e-6) / a_ref * max(a2, 1e-12) / max(a1, 1e-12)
         return P[W_NREF] * (seg_area(P[W_BORE], x) + 1e-6) / a_ref
     if x <= P[W_NSTR]:
         d = P[W_ND0]
@@ -136,7 +138,9 @@ def cycle4_twin_cv(P):
     Ad = P[W_AD]; F0 = P[W_F0]; ksp = P[W_KSPR]
     hmin = P[W_HMIN]; hmax = P[W_HMAX]; tau = P[W_TAU]
     apj = P[W_APJ]; kpil = P[W_KPIL]; hfl = P[W_HFL]
-    h = min(max(P[W_H0], hmin), hmax)
+    cvm = P[W_CVMODE] > 0.5
+    cut = P[W_CUT]
+    h = min(max(P[W_H0], hmin), hmax) if cvm else P[W_H0]
     dpc = (F0 + ksp * h) / Ad if Ad > 0.0 else 0.0
 
     # per-cylinder state
@@ -188,6 +192,16 @@ def cycle4_twin_cv(P):
             if dpv > 0.472 * p_amb:
                 dpv = 0.472 * p_amb
             dpt = dpv + mdot_c * mdot_c / (2.0 * rho_a * a_thr * a_thr)
+            if not cvm:
+                # slide carb: the needle jet sits under the cutaway side, where
+                # the flow area (lift + cutaway) is larger than the controlling gap
+                hn = h + cut
+                if hn > bore:
+                    hn = bore
+                an = cdv * (seg_area(bore, hn) + 1e-6)
+                dpv = mdot_c * mdot_c / (2.0 * rho_a * an * an)
+                if dpv > 0.472 * p_amb:
+                    dpv = 0.472 * p_amb
             if dpt > 0.472 * p_amb:
                 dpt = 0.472 * p_amb
             # fuel
@@ -204,13 +218,14 @@ def cycle4_twin_cv(P):
             # CV piston: the chamber above the diaphragm averages the venturi
             # depression through the piston hole (lag tau); the piston follows
             # the force balance on that averaged depression (lag 0.2 tau)
-            dpc += (dpv - dpc) * min(dt / tau, 1.0)
-            h_eq = (Ad * dpc - F0) / ksp if ksp > 0.0 else hmax
-            if h_eq < hmin:
-                h_eq = hmin
-            if h_eq > hmax:
-                h_eq = hmax
-            h += (h_eq - h) * min(dt / (0.2 * tau), 1.0)
+            if cvm:
+                dpc += (dpv - dpc) * min(dt / tau, 1.0)
+                h_eq = (Ad * dpc - F0) / ksp if ksp > 0.0 else hmax
+                if h_eq < hmin:
+                    h_eq = hmin
+                if h_eq > hmax:
+                    h_eq = hmax
+                h += (h_eq - h) * min(dt / (0.2 * tau), 1.0)
             h_sum += h; dpv_sum += dpv; pj_sum += p_j
 
             # ---------------- branches and cylinders
