@@ -40,7 +40,43 @@ W_NFAC = 62          # needle-circuit flow factor (air bleed, jet Cd), measured-
 W_SHG = 63           # 1: ideal needle shape, but a raise changes it as the measured taper would
 W_CVMODE = 64        # 1: CV piston (lift from force balance); 0: slide carb (lift fixed by the throttle)
 W_CUT = 65           # slide cutaway (m): the needle jet sees lift + cutaway; 0 for the CV
-W_NPAR = 66
+W_BLD = 66           # 1: air-bled circuits (main air jet into the emulsion tube, pilot air jet)
+W_AAM = 67           # main air bleed CdA (m2): air jet in series with the emulsion holes
+W_AAP = 68           # pilot air bleed CdA (m2)
+W_NTX = 69          # needle table mode (W_NMODE = 2): 8 stations, distance below the jet top
+W_NTD = 77          #   with the piston down (m), and the needle diameter there (m)
+W_NTN = 85          # number of stations used
+W_HBL = 86          # bleed mode: fuel head (Pa) from the float level to the lowest bleed hole;
+                    #   above it the column is foam, so the full head to the jet top no longer applies
+W_NPAR = 87
+A_PILOT_OUT_REF = 5e-6   # pilot outlet CdA = kappa_pilot x this (m2), fitted to idle_phi in bleed mode
+
+
+@njit(cache=True)
+def bled_jet(dp_sig, a_fuel, a_air, a_out, head, rho_a):
+    """Air-bled fuel circuit. Fuel enters a well through a jet (CdA a_fuel)
+    from the float bowl, against the fuel head; air enters through the bleed
+    (CdA a_air) from the bellmouth; the foam leaves through the outlet
+    (CdA a_out) to a point at depression dp_sig. The well depression w is
+    found by bisection so inflow equals outflow, the foam taken as a
+    homogeneous mixture. Returns (fuel mass flow, bleed air mass flow)."""
+    if dp_sig <= 0.0 or a_out <= 0.0:
+        return 0.0, 0.0
+    lo = 0.0; hi = dp_sig
+    mf = 0.0; ma = 0.0
+    for _ in range(22):
+        w = 0.5 * (lo + hi)
+        mf = a_fuel * math.sqrt(2.0 * RHO_F * (w - head)) if w > head else 0.0
+        ma = a_air * math.sqrt(2.0 * rho_a * w)
+        q = mf / RHO_F + ma / rho_a              # volume flow of foam
+        mt = mf + ma
+        # outlet capacity at drop (dp_sig - w): mt^2 / (2 rho_m a_out^2) with rho_m = mt / q
+        need = mt * q / (2.0 * a_out * a_out)    # pressure drop the outlet needs
+        if need > dp_sig - w:
+            hi = w                                # too much inflow: well depression lower
+        else:
+            lo = w
+    return mf, ma
 
 
 @njit(cache=True)
@@ -71,6 +107,23 @@ def needle_annulus(P, h):
             a2 = P[W_NJ] * P[W_NJ] - d2 * d2
             return P[W_NREF] * (seg_area(P[W_BORE], h + P[W_CUT]) + 1e-6) / a_ref * max(a2, 1e-12) / max(a1, 1e-12)
         return P[W_NREF] * (seg_area(P[W_BORE], x) + 1e-6) / a_ref
+    if P[W_NMODE] > 1.5:
+        # measured profile: the section at the jet top is (lift above rest + shim) below the datum
+        xs = h - P[W_HMIN] + P[W_SHIM]
+        n = int(P[W_NTN])
+        if xs <= P[W_NTX]:
+            d = P[W_NTD]
+        elif xs >= P[W_NTX + n - 1]:
+            d = P[W_NTD + n - 1]
+        else:
+            d = P[W_NTD]
+            for i in range(n - 1):
+                x0 = P[W_NTX + i]; x1 = P[W_NTX + i + 1]
+                if xs <= x1:
+                    d = P[W_NTD + i] + (P[W_NTD + i + 1] - P[W_NTD + i]) * (xs - x0) / (x1 - x0)
+                    break
+        a = math.pi / 4.0 * (P[W_NJ] * P[W_NJ] - d * d) * P[W_NFAC]
+        return max(a, 1e-12)
     if x <= P[W_NSTR]:
         d = P[W_ND0]
     else:
@@ -138,6 +191,7 @@ def cycle4_twin_cv(P):
     Ad = P[W_AD]; F0 = P[W_F0]; ksp = P[W_KSPR]
     hmin = P[W_HMIN]; hmax = P[W_HMAX]; tau = P[W_TAU]
     apj = P[W_APJ]; kpil = P[W_KPIL]; hfl = P[W_HFL]
+    bld = P[W_BLD] > 0.5; aam = P[W_AAM]; aap = P[W_AAP]
     cvm = P[W_CVMODE] > 0.5
     cut = P[W_CUT]
     h = min(max(P[W_H0], hmin), hmax) if cvm else P[W_H0]
@@ -205,10 +259,17 @@ def cycle4_twin_cv(P):
             if dpt > 0.472 * p_amb:
                 dpt = 0.472 * p_amb
             # fuel
-            dpp = dpt - hfl
-            fp = kpil * apj * math.sqrt(2.0 * RHO_F * dpp) if dpp > 0.0 else 0.0
-            dmn = dpv - hfl
-            fm = main_cda(P, h) * math.sqrt(2.0 * RHO_F * dmn) if dmn > 0.0 else 0.0
+            if bld:
+                # pilot: jet + air bleed, outlet (pilot screw) area fitted at idle
+                fp, _a = bled_jet(dpt, apj, aap, kpil * A_PILOT_OUT_REF, P[W_HBL], rho_a)
+                # needle/main: main jet + air jet via emulsion holes, out through the needle annulus
+                fm, _a = bled_jet(dpv, P[W_CDJ] * P[W_AMJ], aam, P[W_CDJ] * needle_annulus(P, h), P[W_HBL], rho_a)
+                fm *= P[W_MSC]
+            else:
+                dpp = dpt - hfl
+                fp = kpil * apj * math.sqrt(2.0 * RHO_F * dpp) if dpp > 0.0 else 0.0
+                dmn = dpv - hfl
+                fm = main_cda(P, h) * math.sqrt(2.0 * RHO_F * dmn) if dmn > 0.0 else 0.0
             mf_met += (fp + fm) * dt
             mf_pil += fp * dt
             if mdot_c > 0.0:

@@ -47,9 +47,22 @@ class CVCarb:
     needle_straight_mm: float = 6.0
     needle_taper: float = 0.030
     raise_from_taper: bool = False   # ideal shape, but needle_raise_mm acts through the measured taper
+    needle_profile: tuple = ()      # needle_mode 'table': ((mm below jet top, diameter mm), ...) with the piston down
     needle_flow: float = 1.0         # measured-needle mode: flow factor on the annulus (air bleed, Cd), fitted to cruise_phi
     cd_jet: float = 0.75
     float_head_mm: float = 3.0
+    # air bleeds (bleed = False keeps the older single-orifice circuits)
+    bleed: bool = False
+    main_air_jet_mm: float = 0.8     # air jet feeding the emulsion tube
+    emulsion_holes: int = 8
+    emulsion_hole_mm: float = 0.7
+    pilot_air_jet_mm: float = 1.2
+    cd_air: float = 0.75
+    bleed_head_mm: float = 3.0       # fuel level to the lowest emulsion hole (bleed mode)
+    # measured spring (optional; when spring_rate_n_m is set it replaces lift_start/full_kpa)
+    spring_rate_n_m: float = 0.0
+    spring_rest_force_n: float = 0.0  # force with the piston on its stop
+    moving_mass_g: float = 0.0
     kappa_pilot: float = 0.1
     main_scale: float = 1.0
     fit_needle: bool = True
@@ -78,6 +91,11 @@ class CVCarb:
         """Diaphragm area, force at zero lift and rate, from the start/full
         depressions (the spring and piston weight are what set them)."""
         ad = math.pi / 4.0 * (self.diaphragm_d_mm / 1000.0) ** 2
+        if self.spring_rate_n_m > 0.0:
+            # force at h = 0 (the kernel's lift origin is the bore floor, the stop is at lift_min)
+            k = self.spring_rate_n_m
+            f0 = self.spring_rest_force_n + self.moving_mass_g / 1000.0 * 9.81 - k * self.lift_min_mm / 1000.0
+            return ad, f0, k
         f0 = ad * self.lift_start_kpa * 1000.0
         k = ad * (self.lift_full_kpa - self.lift_start_kpa) * 1000.0 / (self.lift_max_mm / 1000.0)
         return ad, f0, k
@@ -100,7 +118,12 @@ class CVCarb:
         P[KT.W_KPIL] = self.kappa_pilot
         P[KT.W_AMJ] = math.pi / 4.0 * (self.main_jet_mm / 1000.0) ** 2
         P[KT.W_HFL] = 740.0 * 9.81 * self.float_head_mm / 1000.0
-        P[KT.W_NMODE] = 0.0 if self.needle_mode == "ideal" else 1.0
+        P[KT.W_NMODE] = {"ideal": 0.0, "profile": 1.0, "table": 2.0}[self.needle_mode]
+        if self.needle_mode == "table":
+            tab = sorted(self.needle_profile)[:8]
+            for i, (x, dn) in enumerate(tab):
+                P[KT.W_NTX + i] = x / 1000.0; P[KT.W_NTD + i] = dn / 1000.0
+            P[KT.W_NTN] = len(tab)
         P[KT.W_NREF] = self.needle_ann_ref_mm2 * 1e-6
         P[KT.W_HREF] = self.lift_ref_mm / 1000.0
         P[KT.W_SHIM] = self.needle_raise_mm / 1000.0
@@ -113,6 +136,12 @@ class CVCarb:
         P[KT.W_NFAC] = self.needle_flow
         P[KT.W_SHG] = 1.0 if self.raise_from_taper else 0.0
         P[KT.W_CVMODE] = 1.0
+        P[KT.W_BLD] = 1.0 if self.bleed else 0.0
+        a_aj = math.pi / 4.0 * (self.main_air_jet_mm / 1000.0) ** 2
+        a_h = self.emulsion_holes * math.pi / 4.0 * (self.emulsion_hole_mm / 1000.0) ** 2
+        P[KT.W_AAM] = self.cd_air / math.sqrt(1.0 / a_aj ** 2 + 1.0 / a_h ** 2)
+        P[KT.W_HBL] = 740.0 * 9.81 * self.bleed_head_mm / 1000.0
+        P[KT.W_AAP] = self.cd_air * math.pi / 4.0 * (self.pilot_air_jet_mm / 1000.0) ** 2
 
 
 class SlideCarbY(SlideCarb):
