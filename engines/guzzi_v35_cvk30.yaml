@@ -25,8 +25,8 @@ carb:
     diaphragm_d_mm: 47.2   # Dave: rim 56.0, disc 37.8 -> effective (D2 + Dd + d2)/3, 47.2 mm
     spring_rate_n_m: 27.6  # Dave: 16 active coils, 0.5 mm wire, 11.7 mm OD -> G d4 / (8 D3 n), G 79.3 GPa (steel, ASSUMED)
     spring_rest_force_n: 1.19  # Dave: free 107 mm, ~64 mm fitted with the slide down -> 43 mm x rate
-    moving_mass_g: 30.0    # ASSUMED (no scales to hand); 10 g = 0.06 kPa
-                           # -> lift starts at 0.85 kPa, full lift (22 mm, ASSUMED) at 1.08 kPa venturi depression
+    moving_mass_g: 46.0    # Dave 2026-12-22: 46 g slide, needle, diaphragm and spring
+                           # -> lift starts at 0.94 kPa, full lift (22 mm, ASSUMED) at 1.18 kPa venturi depression (not yet rerun)
     lift_start_kpa: 0.35   # superseded by the spring above
     lift_full_kpa: 0.90
     lift_min_mm: 7.0       # Dave: slide rest gap ~7 mm by eye (range 6-8); was 2.0 assumed
