@@ -52,8 +52,7 @@ for ax, (title, _) in zip(axs, PLOT):
             ax.annotate(f"{mph:.0f} mph", (n, sl), xytext=(3, 5), textcoords="offset points", fontsize=7.5,
                         bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.75))
     ax.axvline(2000, color="#555", lw=1, ls=":")
-    ax.set_yscale("function", functions=(np.sqrt, np.square))
-    ticks = [0, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0]
+    ticks = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]   # linear twist-grip scale (Dave, 2026-12-22)
     ax.set_yticks(ticks); ax.set_yticklabels([f"{100 * t:g}" for t in ticks])
     ax.set_ylim(0, 1); ax.set_xlim(MM.RPMS[0], MM.RPMS[-1])
     ax.set_title(title, fontsize=10, loc="left"); ax.set_xlabel("Engine speed (rpm)")
