@@ -34,6 +34,8 @@ class CVCarb:
     lift_full_kpa: float = 0.90      # depression for full lift
     lift_min_mm: float = 2.0         # piston resting on its stop
     lift_max_mm: float = 22.0
+    slide_arch_width_mm: float = 0.0  # arched bottom edge (0 = flat); lift is measured at the top of the arch
+    slide_arch_depth_mm: float = 0.0
     tau_ms: float = 25.0             # piston response (damping hole)
     # fuel circuits (Keihin jet numbers are flow-rated, so jets are given in mm here)
     pilot_jet_mm: float = 0.38
@@ -136,6 +138,8 @@ class CVCarb:
         P[KT.W_NFAC] = self.needle_flow
         P[KT.W_SHG] = 1.0 if self.raise_from_taper else 0.0
         P[KT.W_CVMODE] = 1.0
+        P[KT.W_ARW] = self.slide_arch_width_mm / 1000.0
+        P[KT.W_ARD] = self.slide_arch_depth_mm / 1000.0
         P[KT.W_BLD] = 1.0 if self.bleed else 0.0
         a_aj = math.pi / 4.0 * (self.main_air_jet_mm / 1000.0) ** 2
         a_h = self.emulsion_holes * math.pi / 4.0 * (self.emulsion_hole_mm / 1000.0) ** 2
