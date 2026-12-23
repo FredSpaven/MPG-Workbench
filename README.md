@@ -14,6 +14,10 @@ Current focus: Moto Guzzi V35 II on stock carbs.
 
 Relative comparisons are more trustworthy than absolute MPG.
 
+Drive-cycle MPG is for a trip from a cold start: oil temperature follows the IR
+readings in the engine file, with warm-up, choke and a flat transient allowance.
+Steady-cruise MPG is fully warmed up. Mixture is an assumption until measured.
+
 ## Running on Windows from source
 
 1. Python 3.12 or newer is needed (3.13 recommended). An older Python can stay

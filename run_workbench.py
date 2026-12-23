@@ -57,12 +57,19 @@ def main(argv):
     th = None
     if "cooling" in d and e.cmode:
         th = Thermal(d["cooling"])
-        sz = th.size(e, v)
-        dc = th.c["design"]
-        print(f"Cooling sized so the metal reaches {th.c['metal_limit_C']:.0f} C on a {100 * dc['grade']:.0f}% climb "
-              f"at {dc['speed_kmh']:.0f} km/h in gear {dc['gear']}, two-up, {dc['ambient_C']:.0f} C "
-              f"(oil {sz['design_oil_C']:.0f} C)")
-        th.apply(e, 150.0)   # full-throttle curve shown at a typical warm state
+        sz = th.prepare(e, v)
+        rd = th.c["reading"]
+        if rd:
+            warm_C = rd["metal_C"]
+            print(f"Cooling set from the IR readings: metal {rd['metal_C']:.0f} C, sump {rd['sump_C']:.0f} C "
+                  f"at {rd['ambient_C']:.0f} C ambient")
+        else:
+            warm_C = 150.0
+            dc = th.c["design"]
+            print(f"Cooling sized so the metal reaches {th.c['metal_limit_C']:.0f} C on a {100 * dc['grade']:.0f}% climb "
+                  f"at {dc['speed_kmh']:.0f} km/h in gear {dc['gear']}, two-up, {dc['ambient_C']:.0f} C "
+                  f"(oil {sz['design_oil_C']:.0f} C)")
+        th.apply(e, warm_C)   # full-throttle curve shown at a typical warm state
     print(f"\n{e.name}\n{v.name}\nAmbient {e.t_amb - 273.15:.0f} C\n")
 
     full = [e.point(n) for n in range(2000, 9501, 500)]
@@ -87,7 +94,7 @@ def main(argv):
     if th:
         tm = thermal_maps(e, th)
         w = wmtc_thermal(e, v, th, tr, tm=tm)
-        th.apply(e, 150.0)
+        th.apply(e, warm_C)
     else:
         w = wmtc(FuelMap(e), v, tr)
     fm = FuelMap(e)
@@ -96,6 +103,10 @@ def main(argv):
         gt = " ".join(f"{t:.0f}" for t in x["gear_time_s"])
         temps = f"  metal {x['metal_C']:.0f} C, oil {x['oil_C']:.0f} C" if "metal_C" in x else ""
         print(f"  part {p}: {x['km']:5.2f} km  {x['l100km']:5.2f} l/100 km  {x['mpg']:6.1f} mpg   s in N,1-5: {gt}{temps}")
+    if th and th.c["warmup"]:
+        wu = th.c["warmup"]
+        print(f"  from a cold start over {wu['trip_km']:.0f} km, choke included, "
+              f"plus {100 * th.c['transient_fuel']:.0f}% for transients")
     print(f"  weighted: {w['l100km']:.2f} l/100 km, {w['mpg']:.1f} mpg (imp); {w['shifts']} gear changes")
 
     print("\nOther drive cycles (same bike and rules; flywheel inertia and 0.5 s shifts included)")
