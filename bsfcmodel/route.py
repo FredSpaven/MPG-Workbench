@@ -103,6 +103,8 @@ def run_route(fmap, veh, route, max_idle_s=120, **kw):
 def route_thermal(engine, veh, thermal, route, tm=None, max_idle_s=120, **kw):
     """Logged route with the thermal model, as one part."""
     from .cycle import cycle_thermal
+    if thermal.c["warmup"]:
+        kw.setdefault("trip_km", route["km"])   # a logged ride is its own trip from cold
     r = cycle_thermal(engine, veh, thermal, {1: route["speed_kmh"]}, None, tm=tm,
                       grades={1: route["grade"]}, max_idle_s=max_idle_s, **kw)
     r.update(climb_m=route["climb_m"], gaps=route["gaps"])

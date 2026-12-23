@@ -55,7 +55,20 @@ cooling:                 # air-cooled thermal model (bsfcmodel/thermal.py)
   nu100_cSt: 18.5
   ref_oil_C: 95          # ASSUMED: oil temperature of the warm friction constants
   viscous_share: 0.6     # ASSUMED (Patton, Nitschke and Heywood, SAE 890836, sqrt law)
-  oil_fraction: 0.55     # ASSUMED; replace from sump IR reading
+  oil_fraction: 0.55     # used only without the reading below
+  reading:               # Dave, IR, 2026-12-18, after an 18-mile rural commute ending with ~1 mile at 30-40 mph
+    ambient_C: 9
+    metal_C: 95.5        # head near the plug: LH 99, RH 92
+    sump_C: 58           # Dave: close to oil temperature
+    speed_mph: 40        # ASSUMED steady equivalent of the last ten minutes
+  inner_wall_rise_C: 30  # ASSUMED: gas-side wall above the outside reading (Dave: "somewhat hotter")
+  warmup:
+    trip_km: 29          # Dave's 18-mile commute
+    tau_min: 8.5         # ASSUMED time constant, middle of 7-10 min (15-25 kJ/K of engine)
+    film_min_C: 25       # ASSUMED: bearing films heat themselves, so friction is not colder than this
+    choke_min: 3         # ASSUMED
+    choke_fuel: 0.30     # ASSUMED: 30% extra fuel at the start, fading to none
+  transient_fuel: 0.02   # flat allowance; 1.3-3.5% on modern cars (US EPA, SAE 2017-01-0533)
   metal_limit_C: 200     # ASSUMED mean head/barrel temperature in the design case
   design: {ambient_C: 40, grade: 0.08, extra_kg: 85, speed_kmh: 60, gear: 3}   # two-up Alpine climb (Dave)
 carb:

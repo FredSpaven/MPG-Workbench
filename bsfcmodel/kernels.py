@@ -64,11 +64,12 @@ def lift_profile(theta, t_open, dur, lmax):
 
 @njit(cache=True)
 def eta_comb(phi):
-    # 0.96 includes crevice and blow-by losses
+    # 0.96 includes crevice and blow-by losses. Rich: the oxygen runs out and
+    # CO and H2 leave unburnt. 1 - 1.30 (1 - 1/phi) fits a water-gas balance
+    # (K = 3.5, CH1.87 petrol) to within 0.005 for phi 1.0 to 1.5
     if phi <= 1.0:
         return 0.96
-    e = 0.96 * (1.0 - 0.65 * (phi - 1.0))
-    return max(e, 0.5)
+    return 0.96 * max(1.0 - 1.30 * (1.0 - 1.0 / phi), 0.3)
 
 
 @njit(cache=True)

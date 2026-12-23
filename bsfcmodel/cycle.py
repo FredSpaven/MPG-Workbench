@@ -18,6 +18,7 @@ Method (quasi-static, 1 s steps):
                 because a carburettor keeps feeding through its idle circuit
   stopped     = idle fuel rate in neutral
 """
+import copy
 import csv
 import math
 import os
@@ -89,6 +90,11 @@ class FuelMap:
         self.tq_max = self.tq[:, -1]
         self.fuel_closed = self.fuel[:, 0]
         self.idle_rpm = idle_rpm
+        # kept so that with_oil can redo the friction without new cycles
+        self.pmax = np.array([r["pmax"] for r in rows]).reshape(-1, nf)
+        self.p_im = np.array([r["p_im"] for r in rows]).reshape(-1, nf)
+        self.imep = np.array([r["imep"] for r in rows]).reshape(-1, nf)
+        self.q_wall = np.array([r.get("q_wall", 0.0) for r in rows]).reshape(-1, nf)
         self.lean_points = [(float(self.rpms[i]), fracs[j], float(self.phi[i, j]))
                             for i in range(len(self.rpms)) for j in range(nf)
                             if self.phi[i, j] < 1.0 and self.tq[i, j] > 0.0]
@@ -99,6 +105,38 @@ class FuelMap:
         else:
             self.idle_fuel = float(np.interp(idle_rpm, self.rpms, self.fuel_closed))
             self.idle_heat = float(np.interp(idle_rpm, self.rpms, self.heat[:, 0]))
+
+    def add_idle_sweep(self, engine, s_max=0.12, step=0.01):
+        """Closely spaced points at idle speed, so idle fuel can follow the oil temperature."""
+        self.idle_sweep = [engine.point(self.idle_rpm, s, iters=5) for s in np.arange(0.0, s_max + 1e-9, step)]
+
+    def with_oil(self, engine, thermal, oil_C):
+        """The same map with friction at another oil temperature. Gas work and
+        fuel per slide opening do not depend on the oil, so only the
+        friction is recalculated."""
+        m = copy.copy(self)
+        w = thermal.c.get("warmup") or {}
+        T = max(oil_C, w.get("film_min_C", -50.0))
+        engine.oil_nu_cSt = thermal.nu(T); engine.visc_factor = thermal.visc_factor(T)
+
+        def fmep(pmax, p_im, rpm):
+            engine._p_ratio = p_im / engine.p_amb
+            return engine.fmep(pmax, rpm)
+        fm = np.array([[fmep(self.pmax[i, j], self.p_im[i, j], n) for j in range(self.tq.shape[1])]
+                       for i, n in enumerate(self.rpms)])
+        m.tq = (self.imep - fm) * engine.vd / (4.0 * math.pi)
+        for j in range(1, m.tq.shape[1]):
+            m.tq[:, j] = np.maximum(m.tq[:, j], m.tq[:, j - 1] + 1e-3)
+        m.tq_max = m.tq[:, -1]
+        m.heat = self.q_wall + fm * engine.vd * self.rpms[:, None] / 120.0
+        bm = [r["imep"] - fmep(r["pmax"], r["p_im"], self.idle_rpm) for r in self.idle_sweep]
+        k = next((i for i, x in enumerate(bm) if x >= 0.0), len(bm) - 1)
+        a = self.idle_sweep[max(k - 1, 0)]; b = self.idle_sweep[k]
+        x = 1.0 if k == 0 or bm[k] < 0 else -bm[k - 1] / (bm[k] - bm[k - 1])
+        m.idle_fuel = a["fuel"] + x * (b["fuel"] - a["fuel"])
+        fi = fmep(b["pmax"], b["p_im"], self.idle_rpm)
+        m.idle_heat = a["q_wall"] + x * (b["q_wall"] - a["q_wall"]) + fi * engine.vd * self.idle_rpm / 120.0
+        return m
 
     def _row(self, rpm):
         return float(np.interp(rpm, self.rpms, np.arange(len(self.rpms))))
@@ -130,8 +168,8 @@ def run_cycle(fmap, veh, trace, shift_rpm=None, launch_rpm=None, margin=0.85,
     transients False gives the old treatment: no shift events and a flat
     5% inertia allowance. max_idle_s caps each stop (engine switched off
     after that), for logged routes.
-    No transient fuel term: wall wetting moves when fuel burns, not how much
-    the jetting meters (Dave, 2026-12-16)."""
+    No transient fuel here; the thermal model's transient_fuel adds a flat
+    share to the cycle result."""
     shift_rpm = shift_rpm or fmap.min_rpm
     launch_rpm = launch_rpm or fmap.launch_rpm
     shift_s = veh.shift_s if shift_s is None else shift_s
@@ -260,7 +298,14 @@ def wmtc(fmap, veh, trace=None, **kw):
 
 def thermal_maps(engine, thermal, metal_grid=(60.0, 110.0, 170.0)):
     """Fuel maps at a few metal temperatures, for cycle_thermal. Build once,
-    reuse across cycles: this is the slow step."""
+    reuse across cycles: this is the slow step. With a warm-up in the engine
+    file one map is enough: wall temperature hardly moves MPG, and
+    FuelMap.with_oil redoes the friction."""
+    if thermal.c["warmup"]:
+        thermal.apply(engine, (thermal.c["reading"] or {}).get("metal_C", 110.0))
+        fm = FuelMap(engine)
+        fm.add_idle_sweep(engine)
+        return dict(base=fm)
     maps = []
     for T in metal_grid:
         thermal.apply(engine, T)
@@ -273,6 +318,8 @@ def cycle_thermal(engine, veh, thermal, trace, weights=None, tm=None, grades=Non
     steady metal temperature where its average heat input meets the fins'
     average cooling over that part (time constant of minutes)."""
     tm = tm or thermal_maps(engine, thermal)
+    if thermal.c["warmup"]:
+        return cycle_warmup(engine, veh, thermal, trace, weights, tm["base"], grades, **kw)
     amb = engine.t_amb - 273.15
     Ts = np.array(tm["grid"])
     parts = {}
@@ -293,6 +340,46 @@ def cycle_thermal(engine, veh, thermal, trace, weights=None, tm=None, grades=Non
         parts[p] = dict(runs[0], l100km=l100, mpg=_mpg(l100),
                         metal_C=float(Tm), oil_C=thermal.oil_C(float(Tm), amb),
                         clipped=bool(res[0] >= 0 or res[-1] <= 0))
+    return _combine(parts, weights)
+
+
+def cycle_warmup(engine, veh, thermal, trace, weights, fmap, grades=None, n_steps=8,
+                 warm=True, trip_km=None, **kw):
+    """Drive cycle ridden as part of a trip of trip_km from a cold start.
+    Each part has a steady temperature (heat in = fin cooling); fuel is
+    averaged over the warm-up curve towards it. The trip lasts trip_km (the
+    engine file's unless given) at the cycle's own average speed. warm=False gives the fully warmed-up result."""
+    c = thermal.c; w = c["warmup"]
+    amb = engine.t_amb - 273.15
+    weight = weights or {p: float(len(tr)) for p, tr in trace.items()}
+    v_mean = sum(weight[p] * float(np.mean(tr)) for p, tr in trace.items()) / sum(weight.values()) / 3.6
+    t_trip = 1000.0 * (trip_km or w["trip_km"]) / v_mean
+    parts = {}
+    for p, tr in trace.items():
+        gr = None if grades is None else grades[p]
+        ua = float(np.mean([thermal.ua(x / 3.6) for x in tr]))
+        metal = 100.0
+        for _ in range(8):
+            r = run_cycle(fmap.with_oil(engine, thermal, thermal.oil_C(metal, amb)), veh, tr, grade=gr, **kw)
+            new = amb + r["mean_heat_W"] / ua
+            done = abs(new - metal) < 0.5
+            metal = new
+            if done:
+                break
+        steady = thermal.oil_C(metal, amb)
+        l_warm = l100 = r["l100km"]
+        oil_mean = steady
+        if warm:
+            ts = (np.arange(n_steps) + 0.5) / n_steps * t_trip
+            oils = [amb + (steady - amb) * thermal.warm_share(t) for t in ts]
+            l100 = float(np.mean([run_cycle(fmap.with_oil(engine, thermal, T), veh, tr, grade=gr, **kw)["l100km"]
+                                  for T in oils]))
+            oil_mean = float(np.mean(oils))
+            # choke: extra fuel fading linearly to zero over choke_min
+            l100 *= 1.0 + 0.5 * w["choke_fuel"] * min(60.0 * w["choke_min"] / t_trip, 1.0)
+        l100 *= 1.0 + c["transient_fuel"]
+        parts[p] = dict(r, l100km=l100, mpg=_mpg(l100), l100km_warm=l_warm, metal_C=float(metal),
+                        oil_C=float(steady), oil_mean_C=oil_mean, trip_min=t_trip / 60.0)
     return _combine(parts, weights)
 
 
