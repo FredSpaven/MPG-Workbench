@@ -11,8 +11,14 @@ temperature tied to it, and friction scaled by oil viscosity.
               Heywood, SAE 890836)
 
 UA0 is sized so the metal reaches its limit in a harsh design case. Head
-and sump IR readings can later replace UA0 and oil_fraction (fit_readings).
-Not modelled: rain, warm-up, exhaust-port heat (folded into the sizing),
+and sump IR readings replace UA0 and oil_fraction when given (fit_readings).
+With a `reading` block in the engine file, UA0 and oil_fraction come from IR
+readings after a ride instead of the design case, the gas-side wall runs
+inner_wall_rise_C above the fins, and drive cycles include the warm-up:
+  T(t) = T_amb + (T_steady - T_amb) * (1 - exp(-t / tau))  for metal and oil
+  friction oil temperature is not taken below film_min_C (films self-heat)
+  choke = extra fuel at the start, fading linearly to nothing
+Not modelled: rain, exhaust-port heat (folded into the sizing),
 separate head/barrel/piston temperatures.
 """
 import copy
@@ -29,6 +35,10 @@ DEFAULTS = dict(
     oil_fraction=0.55,            # oil rise / metal rise above ambient (ASSUMED; sump IR to replace)
     metal_limit_C=200.0,          # mean metal temperature in the design case (ASSUMED)
     v_exp=0.7, v_ref=20.0, v_still=2.0,
+    inner_wall_rise_C=0.0,        # gas-side wall above fin temperature
+    reading=None,                 # dict(ambient_C, metal_C, sump_C, speed_mph)
+    warmup=None,                  # dict(trip_km, tau_min, film_min_C, choke_min, choke_fuel)
+    transient_fuel=0.0,           # flat extra fuel share in drive cycles for carb and engine transients
     design=dict(ambient_C=40.0, grade=0.08, extra_kg=85.0, speed_kmh=60.0, gear=3),
 )
 
@@ -66,7 +76,7 @@ class Thermal:
 
     def apply(self, engine, metal_C):
         amb = engine.t_amb - 273.15
-        engine.wall_T_K = metal_C + 273.15
+        engine.wall_T_K = metal_C + self.c["inner_wall_rise_C"] + 273.15
         oil = self.oil_C(metal_C, amb)
         engine.visc_factor = self.visc_factor(oil)   # used by the Chen-Flynn friction option
         engine.oil_nu_cSt = self.nu(oil)             # used by Sandoval-Heywood
@@ -123,18 +133,29 @@ class Thermal:
         return dict(UA0_W_K=self.UA0, design_rpm=n, design_torque=tq, design_heat_W=q,
                     design_oil_C=self.oil_C(lim, dc["ambient_C"]))
 
-    def fit_readings(self, engine, veh, mph, gear, head_C, sump_C):
-        """Replace UA0 and oil_fraction from IR readings taken after a steady run."""
-        amb = engine.t_amb - 273.15
-        v = mph * KM_PER_MILE / 3.6
-        n = veh.rpm(v, gear)
-        tq = veh.road_power(v) / veh.eta / (n * 2 * math.pi / 60.0)
-        self.c["oil_fraction"] = (sump_C - amb) / (head_C - amb)
-        self.apply(engine, head_C)
-        r = engine.solve_torque(n, tq)
+    def fit_readings(self, engine, veh):
+        """UA0 and oil_fraction from IR readings after a ride. The heat input is
+        taken at a steady speed standing for the last ten minutes or so."""
+        rd = self.c["reading"]
+        saved = engine.t_amb
+        engine.t_amb = 273.15 + rd["ambient_C"]
+        self.c["oil_fraction"] = (rd["sump_C"] - rd["ambient_C"]) / (rd["metal_C"] - rd["ambient_C"])
+        self.apply(engine, rd["metal_C"])
+        c = veh.cruise(engine, rd["speed_mph"])
+        r = engine.point(c["rpm"], engine.slide)
+        engine.t_amb = saved
         q = r["q_wall"] + r["p_fric"]
-        self.UA0 = q / ((head_C - amb) * (max(v, self.c["v_still"]) / self.c["v_ref"]) ** self.c["v_exp"])
-        return dict(UA0_W_K=self.UA0, oil_fraction=self.c["oil_fraction"])
+        v = rd["speed_mph"] * KM_PER_MILE / 3.6
+        self.UA0 = q / ((rd["metal_C"] - rd["ambient_C"]) * (max(v, self.c["v_still"]) / self.c["v_ref"]) ** self.c["v_exp"])
+        return dict(UA0_W_K=self.UA0, oil_fraction=self.c["oil_fraction"], heat_W=q)
+
+    def prepare(self, engine, veh):
+        """Fit to the readings if the engine file has them, else size for the design case."""
+        return self.fit_readings(engine, veh) if self.c["reading"] else self.size(engine, veh)
+
+    def warm_share(self, t_s):
+        """Share of the steady temperature rise reached t_s seconds after a cold start."""
+        return 1.0 - math.exp(-t_s / (60.0 * self.c["warmup"]["tau_min"]))
 
     # -------------------------------------------------------------- vehicle-level
     def cruise(self, engine, veh, mph, gear=None):

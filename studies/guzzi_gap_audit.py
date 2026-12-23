@@ -17,6 +17,8 @@ from bsfcmodel import kernels as K
 from bsfcmodel.vehicle import RHO_FUEL, KM_PER_MILE, L_PER_IMP_GAL
 
 D0 = load_yaml(os.path.join(ROOT, "engines/guzzi_v35_vhb26.yaml"))
+for _k in ("reading", "warmup", "transient_fuel", "inner_wall_rise_C"):
+    D0["cooling"].pop(_k, None)   # the audit stays on the warmed-up, design-case cooling
 B0 = load_yaml(os.path.join(ROOT, "engines/bike_guzzi_v35.yaml"))
 SPEEDS = (30, 50, 70)
 WMTC, WW = load_cycle("WMTC 3-2")
@@ -33,7 +35,7 @@ def setup(d, b, th=None):
     e = Engine(d); v = Vehicle(b); sync_ambient(e, v)
     calibrate_all(e, v)
     if th is None:
-        th = Thermal(d["cooling"]); th.size(e, v)
+        th = Thermal(d["cooling"]); th.prepare(e, v)
     return e, v, th
 
 

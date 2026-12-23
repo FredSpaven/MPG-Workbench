@@ -14,7 +14,7 @@ d = load_yaml(os.path.join(ROOT, "engines/guzzi_v35_vhb26.yaml"))
 b = load_yaml(os.path.join(ROOT, "engines/bike_guzzi_v35.yaml"))
 e = Engine(d); v = Vehicle(b); sync_ambient(e, v)
 calibrate_all(e, v)
-th = Thermal(d["cooling"]); th.size(e, v)
+th = Thermal(d["cooling"]); th.prepare(e, v)
 tm = thermal_maps(e, th)
 
 VARIANTS = [
