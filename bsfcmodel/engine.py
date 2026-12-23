@@ -66,6 +66,20 @@ class Engine:
         fm_bar = (f["A"] + f.get("B", 0.006) * pmax / 1e5 + f["C"] * sp + f.get("Q", 0.0) * sp ** 2)
         return fm_bar * 1e5 * self.cal["fric_scale"] * self.visc_factor
 
+    def ca50(self, rpm):
+        """Crank angle of 50% burnt. With a `spark` block it follows the
+        ignition: CA50 = burn span - advance, not earlier than the best
+        phasing ca50_atdc. Load is the previous pass's IMEP over full_imep_bar."""
+        c = self.d["combustion"]
+        best = c.get("ca50_atdc", 8.0)
+        s = c.get("spark")
+        if not s:
+            return best
+        adv = s["static_deg"] + s["auto_deg"] * min(max((rpm - s["start_rpm"]) / (s["full_rpm"] - s["start_rpm"]), 0.0), 1.0)
+        load = min(max(getattr(self, "_imep_last", 3e5) / (s["full_imep_bar"] * 1e5), 0.0), 1.0)
+        span = s["span_deg"] * (rpm / 8100.0) ** 0.2 + s["light_load_deg"] * (1.0 - load)
+        return min(max(span - adv, best), s["latest_ca50"])
+
     def burn_deg(self, rpm, xres, phi):
         c = self.d["combustion"]
         b = c["burn_deg"] * (rpm / 3000.0) ** 0.2
@@ -105,7 +119,7 @@ class Engine:
         P[K.F_CHT] = self.cal["cht"]; P[K.F_TW] = self.wall_T_K
         P[K.F_BURN] = burn; P[K.F_WA] = c.get("wiebe_a", 5.0); P[K.F_WM] = c.get("wiebe_m", 2.0)
         P[K.F_HEADF] = d.get("head_area_factor", 1.15)
-        P[K.F_CA50] = c.get("ca50_atdc", 8.0)
+        P[K.F_CA50] = self.ca50(rpm)
         P[K.F_DTH] = 0.25; P[K.F_NCYC] = 4; P[K.F_TEX] = 800.0
         it = d.get("intake", {})
         P[K.F_RLEN] = it.get("runner_len_mm", 200.0) / 1000
@@ -211,6 +225,7 @@ class Engine:
             burn = self.burn_deg(rpm, self._xres, phi)
             P = self._params4(rpm, 0.7 * self.p_amb, phi, p_ex, burn)
             r = K.cycle4(P)
+            self._imep_last = r[0]
             self._xres = 0.5 * self._xres + 0.5 * min(max(r[6], 0.02), 0.6)
             phi_new = r[9]
             mdot_cyl = max(r[7], 1e-9) * cyc_s

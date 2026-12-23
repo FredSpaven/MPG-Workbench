@@ -211,7 +211,7 @@ class EngineCV(Engine):
         P[KT.W_CHT] = self.cal["cht"]; P[KT.W_TW] = self.wall_T_K
         P[KT.W_BURN] = burn; P[KT.W_WA] = c.get("wiebe_a", 5.0); P[KT.W_WM] = c.get("wiebe_m", 2.0)
         P[KT.W_HEADF] = d.get("head_area_factor", 1.15)
-        P[KT.W_CA50] = c.get("ca50_atdc", 8.0)
+        P[KT.W_CA50] = self.ca50(rpm)
         P[KT.W_DTH] = 0.25; P[KT.W_NCYC] = 40; P[KT.W_TEX] = 800.0
         P[KT.W_LB] = it["branch_len_mm"] / 1000; P[KT.W_DB] = it["branch_d_mm"] / 1000
         P[KT.W_KB] = it.get("branch_k", 0.5)
@@ -233,6 +233,7 @@ class EngineCV(Engine):
         for i in range(iters):
             burn = self.burn_deg(rpm, self._xres, phi)
             r = KT.cycle4_twin_cv(self._paramsW(rpm, phi, p_ex, burn))
+            self._imep_last = r[0]
             self._xres = 0.5 * self._xres + 0.5 * min(max(r[6], 0.02), 0.6)
             dlift = abs(r[13] - self._lift_last) if isinstance(self.carb, CVCarb) else 0.0
             self._lift_last = r[13]

@@ -44,7 +44,7 @@ CANDS = {
     "Ignition with load sensing":      ("spark_fix", (0.5, 0.8, 1.0)),   # share of the timing error removed
     "Faster centrifugal curve":        ("recurve", (3500, 3000, 2500)),  # rpm at which all 25 deg is in
     "V50 primary gears (12% taller)":  ("primary", (P_V50,) * 3),
-    "Leaner mixture":                  ("lean", (0.03, 0.05, 0.10)),
+    "Leaner mixture":                  ("lean", (0.05,) * 3),
     "Less drag (top box off)":         ("cda", (0.03, 0.06, 0.10)),
     "Blank off some cooling fins":     ("ua", (0.15, 0.25, 0.40)),
     "Choke off in half the time":      ("choke", (0.5,) * 3),
@@ -100,7 +100,7 @@ def fuel_map(w):
     # combustion phasing: change in IMEP and wall heat relative to 8 deg, from the base engine
     n = ref.rpms[:, None]
     adv = 10.0 + 25.0 * np.clip((n - w["adv0"]) / max(w["adv1"] - w["adv0"], 1.0), 0.0, 1.0)
-    load = np.clip(fl["imep"] / fl["imep"].max(1, keepdims=True), 0.0, 1.0)
+    load = np.clip(fl["imep"] / 10e5, 0.0, 1.0)
     ca = np.clip(w["D"] * (n / 8100.0) ** 0.2 + w["E"] * (1 - load) - adv, 8.0, 30.0)
     if w["spark"] != "stock":
         ca = 8.0 + (ca - 8.0) * (1 - w["spark"])
@@ -118,15 +118,14 @@ def fuel_map(w):
     tr = np.clip(w["phi"] / 1.10 * (1 - w.get("lean", 0.0)), TRIMS[0], TRIMS[-1])
     i = min(max(int(np.searchsorted(TRIMS, tr)) - 1, 0), len(TRIMS) - 2)
     y = (tr - TRIMS[i]) / (TRIMS[i + 1] - TRIMS[i])
-    a, b = MAPS["base", TRIMS[i]].idle_sweep, MAPS["base", TRIMS[i + 1]].idle_sweep
+    # idle keeps the static advance whatever the ignition: CA50 about 30 deg
+    a, b = MAPS["ca30", TRIMS[i]].idle_sweep, MAPS["ca30", TRIMS[i + 1]].idle_sweep
     m.idle_sweep = [{f: p[f] + y * (q[f] - p[f]) for f in SWEEP} for p, q in zip(a, b)]
     return m
 
 
 def mpg(w, n_steps=5, detail=False):
     d = load("guzzi_v35_cvk30.yaml")
-    # crank journals from the V35 II manual (mains 35 and 40, crankpin 35 mm), not the bore fractions in the engine file
-    d["friction"]["geometry"].update(main_d=37.5, rod_d=35.0)
     e = make_engine(d); e.cal["fric_scale"] = w["fric"]
     b = load_yaml(os.path.join(ROOT, "engines/bike_guzzi_v35.yaml"))
     b.update(mass_kg=w["mass"] - 85, rider_kg=85, cda_m2=w["cda"], crr=w["crr"], drivetrain_eff=w["eta"], primary=w["primary"])
