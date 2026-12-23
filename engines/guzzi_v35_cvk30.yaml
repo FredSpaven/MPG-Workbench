@@ -1,7 +1,66 @@
 base: guzzi_v35_vhb26.yaml
 name: "Moto Guzzi V35 Mk2, single Keihin CVK30, long 1-into-2 manifold"
-carb: {type: keihin_cvk, bore_mm: 30, n_cyl_fed: 2, duty: 0.65, manifold_k: 1.5, manifold_d_mm: 26}
-intake_heating_K: 25     # long manifold picks up a little more heat (ASSUMED)
-intake: {runner_len_mm: 450, runner_d_mm: 26, loss_k: 1.5}   # long 1-into-2, ASSUMED
-calibration_from: guzzi_v35_vhb26.yaml
-riding: {min_rpm: 3500, first_gear_min_rpm: 2500, launch_rpm: 2500, idle_rpm: 1875}   # PLACEHOLDER: Dave says it runs much lower on the Keihin; figure to come
+firing_offset_deg: 270   # 90-degree V-twin, common crankpin: firing intervals 270/450
+intake:                  # Dave, 2026-12-18: assume 300 mm runner to each cylinder, 300 mm vee to carb
+  branch_len_mm: 300     # Dave (assumption to use)
+  branch_d_mm: 38        # Dave, 2026-12-18: 38 mm throughout (from memory)
+  branch_k: 0.5          # ASSUMED, same loss as the stock runner
+  common_len_mm: 400     # 300 vee-to-carb (Dave) + 100 carb body and mouth, same as Dave's stock carb-to-bellmouth estimate
+  common_d_mm: 38        # Dave, 2026-12-18 (carb body itself 30 mm)
+  common_k: 1.0          # ASSUMED: pipe 0.5 + Y-junction 0.5
+carb:
+  type: keihin_cvk
+  bore_mm: 30
+  n_cyl_fed: 2
+  cv:                    # Dave measured the carb 2026-12-22 (CVK apart); values not yet usable stay ASSUMED
+                         # Dave: butterfly 30.5 mm, idle edge gap ~0.12 mm (~7-11 mm2 open; model idles at ~5 mm2, same order)
+                         # Dave: diaphragm rim 56.0 mm, top disc 37.8 mm (effective ~47 mm); spring free 107 mm, OD 11.7, wire 0.5,
+                         #   active coils and fitted length to come, so lift_start/full stay ASSUMED
+                         # Dave: no bypass holes; pilot screw ~1.5 turns (its area is fitted to idle_phi). Air bleeds below.
+    thr_closed_deg: 8.0
+    shaft_mm: 6.0          # Dave: 6 mm, flattened in the bore (so blockage is a little less)
+    thr_leak_mm2: 1.0
+    cd_thr: 0.80
+    cd_venturi: 0.85
+    diaphragm_d_mm: 47.2   # Dave: rim 56.0, disc 37.8 -> effective (D2 + Dd + d2)/3, 47.2 mm
+    spring_rate_n_m: 27.6  # Dave: 16 active coils, 0.5 mm wire, 11.7 mm OD -> G d4 / (8 D3 n), G 79.3 GPa (steel, ASSUMED)
+    spring_rest_force_n: 1.19  # Dave: free 107 mm, ~64 mm fitted with the slide down -> 43 mm x rate
+    moving_mass_g: 46.0    # Dave 2026-12-22: 46 g slide, needle, diaphragm and spring
+                           # -> lift starts at 0.94 kPa, full lift (22 mm, ASSUMED) at 1.18 kPa venturi depression (not yet rerun)
+    lift_start_kpa: 0.35   # superseded by the spring above
+    lift_full_kpa: 0.90
+    lift_min_mm: 7.0       # Dave: slide rest gap ~7 mm by eye (range 6-8); was 2.0 assumed
+    lift_max_mm: 22.0
+    tau_ms: 25.0
+    pilot_jet_mm: 0.55     # Dave: 0.4-0.7 mm by eye (pilot flow factor is fitted, so the size cancels)
+    main_jet_mm: 1.60      # Dave: drilled to 1.6 mm (a real bore)
+    needle_mode: table     # Dave's measured needle (2026-12-22); 'ideal' gives the earlier constant-mixture shape
+    needle_profile:        # (mm below the jet top with the slide down, diameter mm), Dave 2026-12-22
+      - [0, 2.50]
+      - [6, 2.46]
+      - [12, 2.35]
+      - [18, 2.24]
+      - [24, 2.12]
+      - [33, 2.00]
+    raise_from_taper: true # a needle raise acts through Dave's measured taper, not the ideal shape
+    needle_jet_mm: 2.60    # Dave (2026-12-19)
+    needle_taper: 0.0227   # Dave: 2.0 mm at the tip to 2.5 mm 22 mm up, linear, whole working range
+    needle_straight_mm: 0.0
+    needle_d0_mm: 2.50     # ASSUMED clip: 2.5 mm section in the jet with the piston down, 2.0 mm tip at 22 mm lift
+    lift_ref_mm: 5.0       # ideal-needle mode only
+    needle_raise_mm: 0.0
+    cd_jet: 0.75
+    bleed: true            # air-bled circuits (2026-12-22, sizes from Dave)
+    main_air_jet_mm: 0.8   # Dave: 0.6-1.0 mm by eye; middle used
+    emulsion_holes: 8      # Dave: 8 holes
+    emulsion_hole_mm: 0.7  # Dave: ~0.7 mm each
+    pilot_air_jet_mm: 1.2  # Dave
+    cd_air: 0.75           # ASSUMED, same as the fuel jets
+    bleed_head_mm: 3.0     # fuel level to the lowest emulsion hole: holes sit 2-10 mm above the holder thread (Dave's photo),
+                           # so near or above the fuel level; ASSUMED 3 mm (range 0-6)
+    float_head_mm: 16.0    # fuel level below jet top. Dave: gasket face to bore centre ~31 mm, jet 2.5 mm proud of the floor;
+                           # fuel level ASSUMED ~1 mm below the gasket face, so 13-19 mm; 16 used
+    idle_phi: 1.20         # same anchors as the stock carbs (ASSUMED)
+    cruise_phi: 1.10
+    wot_phi: 1.12
+riding: {min_rpm: 2000, first_gear_min_rpm: 2500, launch_rpm: 2500, idle_rpm: 1875}   # Dave: pulls cleanly to ~2,000 rpm (25 mph in top); first-gear and clutch figures as stock
