@@ -63,4 +63,4 @@ carb:
     idle_phi: 1.20         # same anchors as the stock carbs (ASSUMED)
     cruise_phi: 1.10
     wot_phi: 1.12
-riding: {min_rpm: 2000, first_gear_min_rpm: 2500, launch_rpm: 2500, idle_rpm: 1875}   # Dave: pulls cleanly to ~2,000 rpm (25 mph in top); first-gear and clutch figures as stock
+riding: {min_rpm: 2500, first_gear_min_rpm: 2500, launch_rpm: 2500, idle_rpm: 1875}   # Dave 2026-12-23: pulls from 2,000 but normal riding rarely uses it, so 2,500; first-gear and clutch figures as stock
