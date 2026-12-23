@@ -100,7 +100,7 @@ def warm_model(_):
 
 if __name__ == "__main__":
     with ProcessPoolExecutor(3) as ex:
-        a = ex.submit(run, ("guzzi_v35_vhb26.yaml", (3500,)))
+        a = ex.submit(run, ("guzzi_v35_vhb26.yaml", (3500, 3000)))
         b = ex.submit(run, ("guzzi_v35_cvk30.yaml", (3500, 2500, 2000)))
         c = ex.submit(warm_model, None)
         res = {"stock": a.result()[1], "keihin": b.result()[1], "stock_warm_model": c.result()[1]}
@@ -112,10 +112,10 @@ if __name__ == "__main__":
     print(f"Stock steps at phi 1.1: rich correction only {res['stock_warm_model']:.1f}; + cool oil {s['steps']['cool_oil']:.1f}; "
           f"+ warm-up and choke {s['steps']['warm_up']:.1f}; + transients {s['mix'][1.1]['wmtc'][3500]['mpg']:.1f}")
     print(f"Oil 15 C hotter at the bearings: stock {s['oil_plus_15']:.1f}, Keihin {k['oil_plus_15']:.1f}")
-    print("\n phi   stock 3,500   Keihin 3,500   2,500   2,000   WMTC mpg")
+    print("\n phi   stock 3,500   3,000   Keihin 3,500   2,500   2,000   WMTC mpg")
     for p in PHIS:
         w = k["mix"][p]["wmtc"]
-        print(f" {p:.1f}   {s['mix'][p]['wmtc'][3500]['mpg']:8.1f}   {w[3500]['mpg']:10.1f}   {w[2500]['mpg']:7.1f} {w[2000]['mpg']:7.1f}")
+        print(f" {p:.1f}   {s['mix'][p]['wmtc'][3500]['mpg']:8.1f}   {s['mix'][p]['wmtc'][3000]['mpg']:7.1f}   {w[3500]['mpg']:10.1f}   {w[2500]['mpg']:7.1f} {w[2000]['mpg']:7.1f}")
     print("\nTop-gear cruise, warm: mpg (phi, oil C)")
     for n, r in (("stock", s), ("Keihin", k)):
         for p in PHIS:

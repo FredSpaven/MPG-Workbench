@@ -185,6 +185,7 @@ def run_cycle(fmap, veh, trace, shift_rpm=None, launch_rpm=None, margin=0.85,
         if vi < 0.1:
             stop_s += 1
             g_prev = 0
+            debt = 0.0
             if max_idle_s is None or stop_s <= max_idle_s:
                 fuel += fmap.idle_fuel; gear_time[0] += 1
                 heat += fmap.idle_heat
@@ -238,26 +239,31 @@ def run_cycle(fmap, veh, trace, shift_rpm=None, launch_rpm=None, margin=0.85,
             missed += 1
         gear_time[g] += 1
         w = n * 2 * math.pi / 60
-        if transients and debt > 0 and p_eng > 0:
+        if p_eng <= 0:
+            # braking or overrun: speed not gained earlier no longer has to be made up
+            debt = 0.0
+        if transients and debt > 0:
             # work the clutch-out period did not deliver is made up now
             p_eng += debt; debt = 0.0
             tq = p_eng / w
+        on = 1.0
         if transients and g_prev and g != g_prev and shift_s > 0:
             shifts += 1
             w_old = veh.rpm(vi, g_prev) * 2 * math.pi / 60
             if g < g_prev and p_eng > 0:
                 # downshift under drive: the engine spins its own flywheel up
                 debt += 0.5 * veh.j_engine * (w * w - w_old * w_old)
-            if p_eng > 0:
-                debt += p_eng * min(shift_s, 1.0)
             n_mid = 0.5 * (n + veh.rpm(vi, g_prev))
             on = max(1.0 - shift_s, 0.0)
             f_step = min(shift_s, 1.0) * fmap.rate(n_mid, -1.0) + on * fmap.rate(n, tq)
         else:
             f_step = fmap.rate(n, tq)
-        if tq > fmap.max_torque(n):
-            # beyond full throttle: carry what could not be delivered
-            debt += (tq - fmap.max_torque(n)) * w if transients else 0.0
+        if transients and p_eng > 0:
+            # carry what was not delivered: clutch out, or beyond full throttle
+            # (counted once; before 23 Dec 2026 a shift at full throttle counted
+            # the excess twice, and the debt could grow into minutes of false
+            # full throttle)
+            debt += p_eng - on * min(tq, max(fmap.max_torque(n), 0.0)) * w
         fuel += f_step
         heat += fmap.rate(n, tq, fmap.heat)
         g_prev = g
