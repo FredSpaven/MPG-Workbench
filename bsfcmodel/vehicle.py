@@ -1,6 +1,8 @@
 """Vehicle road load and steady-speed fuel use."""
 import math
 
+from .driveline import Driveline
+
 G = 9.81
 RHO_AIR = 1.204
 RHO_FUEL = 0.745          # kg/l petrol
@@ -15,7 +17,8 @@ class Vehicle:
         self.mass = d["mass_kg"] + d.get("rider_kg", 85.0)
         self.cda = d["cda_m2"]
         self.crr = d["crr"]
-        self.eta = d["drivetrain_eff"]
+        self.eta = d.get("drivetrain_eff", 0.90)    # flat loss, used only without a driveline block
+        self.driveline = Driveline(d["driveline"]) if d.get("driveline") else None
         self.circ = d["tyre_circ_m"]
         self.rho_air = d.get("rho_air", RHO_AIR)   # air density for drag
         # rotating inertia (kg m^2): both wheels with tyres and discs; engine
@@ -41,6 +44,18 @@ class Vehicle:
         """Power at the wheel (W) for steady speed v (m/s) on the level."""
         return (self.mass * G * self.crr + 0.5 * self.rho_air * self.cda * v * v) * v
 
+    def engine_power(self, p_wheel, v, gear):
+        """Engine power (W) that gives p_wheel at the tyre at v (m/s) in a gear.
+        Negative p_wheel is overrun: losses then help to slow the bike."""
+        if self.driveline is None:
+            return p_wheel / self.eta if p_wheel > 0 else p_wheel * self.eta
+        return self.driveline.split(p_wheel, *self.shaft_rpm(v, gear))["engine"]
+
+    def shaft_rpm(self, v, gear):
+        """Cardan, gearbox input and clutch shaft speeds."""
+        n = self.rpm(v, gear)
+        return v / self.circ * 60.0 * self.d["final"], n / self.d["primary"], n
+
     def rpm(self, v, gear):
         return v / self.circ * 60.0 * self.ratios[gear - 1]
 
@@ -62,7 +77,7 @@ class Vehicle:
         gear = gear or self.cruise_gear(engine, mph)
         v = mph * KM_PER_MILE / 3.6
         n = self.rpm(v, gear)
-        p_eng = self.road_power(v) / self.eta
+        p_eng = self.engine_power(self.road_power(v), v, gear)
         tq = p_eng / (n * 2 * math.pi / 60.0)
         r = engine.solve_torque(n, tq)
         if r is None:
@@ -80,6 +95,6 @@ class Vehicle:
         best = 0.0
         for r in full_load_rows:
             v = r["rpm"] / 60.0 / self.ratios[gear - 1] * self.circ
-            if r["power"] * self.eta >= self.road_power(v):
+            if r["power"] >= self.engine_power(self.road_power(v), v, gear):
                 best = max(best, v)
         return best * 3.6 / KM_PER_MILE

@@ -16,6 +16,8 @@ Relative comparisons are more trustworthy than absolute MPG.
 
 Drive-cycle MPG is for a trip from a cold start: oil temperature follows the IR
 readings in the engine file, with warm-up, choke and a flat transient allowance.
+Gearbox and bevel losses are a load share plus a drag that rises with speed and
+cold oil (`driveline` block in the bike file; sources in `studies/driveline_drag_basis.py`).
 Steady-cruise MPG is fully warmed up. Mixture is an assumption until measured.
 
 ## Running on Windows from source
