@@ -32,6 +32,12 @@ carb:
     lift_min_mm: 7.0       # Dave: ~7 mm by eye, bore floor to the TOP of the slide arch (23 Dec); photos give 6-7
     slide_arch_width_mm: 15.7   # scaled from Dave's 22 Dec photos (bore 30 and slide 16.85 as scale): 15-16.5
     slide_arch_depth_mm: 1.5    # same photos: 1.1-2.1; flat wings sit at 7 - 1.5 = 5.5 mm. Area at rest 105 mm2 vs 125 flat
+    needle_metering_depth_mm: 3.2  # Dave 24 Dec: stepped needle jet, 2.6 mm metering bore starts ~3.2 mm below the jet top
+    jet_proud_mm: 2.5      # Dave: needle jet stands 2.5 mm above the bore floor
+    jet_od_mm: 5.0         # ASSUMED nozzle OD (4-6 mm, read loosely from photos)
+    jet_tip_cp: 0.6        # suction at the nozzle's open end, -Cp of a short wall-mounted cylinder's free end.
+                           #   Published free-end Cp spans 0 to -1.4 (Beitel 2017 MSc, U. Saskatchewan, compiling 14 studies,
+                           #   AR 0.09-8, less suction at low AR); nozzle AR ~0.5, so 0.6 used, range 0.3-1.0
     lift_max_mm: 22.0
     tau_ms: 25.0
     pilot_jet_mm: 0.55     # Dave: 0.4-0.7 mm by eye (pilot flow factor is fitted, so the size cancels)

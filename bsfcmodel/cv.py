@@ -36,6 +36,11 @@ class CVCarb:
     lift_max_mm: float = 22.0
     slide_arch_width_mm: float = 0.0  # arched bottom edge (0 = flat); lift is measured at the top of the arch
     slide_arch_depth_mm: float = 0.0
+    needle_metering_depth_mm: float = 0.0  # stepped needle jet: metering bore starts this far below the jet top
+    jet_od_mm: float = 5.0           # needle-jet nozzle OD, for the proud-jet signal
+    jet_proud_mm: float = 0.0        # nozzle height above the bore floor (0 = no extra signal)
+    jet_tip_cp: float = 0.0          # -Cp at the nozzle's open end (free end of a short wall-mounted cylinder)
+    meter_forward_only: bool = False  # diagnostic: no fuel metered on reverse flow
     tau_ms: float = 25.0             # piston response (damping hole)
     # fuel circuits (Keihin jet numbers are flow-rated, so jets are given in mm here)
     pilot_jet_mm: float = 0.38
@@ -140,6 +145,11 @@ class CVCarb:
         P[KT.W_CVMODE] = 1.0
         P[KT.W_ARW] = self.slide_arch_width_mm / 1000.0
         P[KT.W_ARD] = self.slide_arch_depth_mm / 1000.0
+        P[KT.W_NMD] = self.needle_metering_depth_mm / 1000.0
+        P[KT.W_JOD] = self.jet_od_mm / 1000.0
+        P[KT.W_JPR] = self.jet_proud_mm / 1000.0
+        P[KT.W_CPT] = self.jet_tip_cp
+        P[KT.W_FWD] = 1.0 if self.meter_forward_only else 0.0
         P[KT.W_BLD] = 1.0 if self.bleed else 0.0
         a_aj = math.pi / 4.0 * (self.main_air_jet_mm / 1000.0) ** 2
         a_h = self.emulsion_holes * math.pi / 4.0 * (self.emulsion_hole_mm / 1000.0) ** 2

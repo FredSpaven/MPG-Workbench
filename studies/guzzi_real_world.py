@@ -26,7 +26,7 @@ WMTC, WW = load_cycle("WMTC 3-2")
 def load(name):
     d = load_yaml(os.path.join(ROOT, "engines", name))
     if "cv" in d["carb"]:
-        d["carb"]["cv"].update(needle_mode="ideal", bleed=False, float_head_mm=3.0)
+        d["carb"]["cv"].update(needle_mode="ideal", bleed=False, float_head_mm=3.0, jet_proud_mm=0.0)
     return d
 
 
