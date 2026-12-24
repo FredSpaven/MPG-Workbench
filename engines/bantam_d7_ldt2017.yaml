@@ -1,0 +1,5 @@
+# Dave's LDT engine: spaven-engineering.co.uk, 19 Aug 2017. Ports left standard.
+base: bantam_d7.yaml
+name: "Bantam D7 LDT (2017: TS185 piston, 8.5:1)"
+bore_mm: 64.0            # standard TS185 piston size (piston sellers' listings); Dave's actual bore to confirm
+cr: 8.5                  # Dave's write-up

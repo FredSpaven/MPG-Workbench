@@ -77,7 +77,7 @@ def calibrate_all(e, veh=None, anchor_mph=50, n_rounds=2, verbose=False):
     d = e.d
     tgt = d.get("target")
     if not e.cmode:
-        if tgt:
+        if tgt and d.get("calibrate_power", True):
             e.calibrate(tgt["power_kw"], tgt["rpm"])
         return {}
     riding = d.get("riding", {})

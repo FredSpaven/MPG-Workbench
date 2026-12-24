@@ -387,7 +387,9 @@ def cycle4(P):
 T_B, T_S, T_L, T_CR, T_EXO, T_TRO, T_INO, T_WEX, T_WTR, T_WIN, T_HIN = range(11)
 T_VCCB, T_CDP, T_RPM, T_PIM, T_TIM, T_PEX, T_PHI, T_CHT, T_TW, T_BURN = range(11, 21)
 T_WA, T_WM, T_HEADF, T_CA50, T_SC, T_AIMAX, T_DTH, T_NCYC, T_TEX = range(21, 30)
-T_NPAR = 30
+# inlet tract (carb mouth to piston port) and displacement scavenging
+T_RLEN, T_RAREA, T_RK, T_PD = range(30, 34)
+T_NPAR = 34
 
 
 @njit(cache=True)
@@ -399,6 +401,17 @@ def cycle2(P):
     half-duration about TDC. Returns
     [imep_net (incl. crankcase pumping), crankcase work/Vd, 0, pmax,
      m_air_trapped, m_fuel, x_res, m_fresh_in, trapping_eff, m_delivered]
+
+    Inlet: an inertial gas column of length P[T_RLEN] and area P[T_RAREA] in
+    series with the piston port, so the crankcase can go on filling after it
+    reaches intake pressure. Length 0 gives plain orifice flow.
+
+    Scavenging: until the delivered charge fills the fraction P[T_PD] of the
+    cylinder (volume at cylinder conditions), the gas leaving is burnt gas only.
+    After that it has the mean cylinder composition. Throughout, the fraction
+    P[T_SC] of the incoming charge goes straight to the exhaust, so trapping
+    never exceeds 1 - P[T_SC]. P[T_PD] = 0 is
+    perfect mixing plus short-circuiting.
     """
     B = P[T_B]; S = P[T_S]; L = P[T_L]; CR = P[T_CR]
     r = S / 2.0
@@ -423,6 +436,7 @@ def cycle2(P):
     nsteps = int(360.0 / dth + 0.5)
     ncyc = int(P[T_NCYC])
     Vccb = P[T_VCCB]
+    Lr = P[T_RLEN]; Ar = P[T_RAREA]; kr = P[T_RK]; pd = P[T_PD]; mdot_r = 0.0
 
     # initial states
     V = Vc + Ap * piston_x(180.0, r, L)
@@ -433,7 +447,7 @@ def cycle2(P):
     p_ivc = p; V_ivc = V; T_ivc = T
     for cyc in range(ncyc):
         w_net = 0.0; w_cc = 0.0; pmax_c = 0.0
-        m_fresh_c = 0.0; m_lost_c = 0.0; m_del_c = 0.0
+        m_fresh_c = 0.0; m_lost_c = 0.0; m_del_c = 0.0; v_del = 0.0
         burning = False; q_total = 0.0; mfr_start = 0.0; xb_prev = 0.0
         m_air_tr = 0.0; xres = 0.0
         closed_done = False
@@ -456,7 +470,18 @@ def cycle2(P):
             ai = min(cdp * P[T_WIN] * hin, P[T_AIMAX])
             # flows
             dmi = 0.0   # into crankcase from intake
-            if ai > 0.0:
+            if ai <= 0.0:
+                mdot_r = 0.0
+            elif Lr > 0.0:
+                # semi-implicit momentum with port and tract losses
+                rho_r = p_im / (R_GAS * T_im) if mdot_r >= 0.0 else pcc / (R_GAS * Tcc)
+                cl = (1.0 / (ai * ai) + kr / (Ar * Ar)) / (2.0 * rho_r)
+                aa = dt * Ar / Lr
+                bb = mdot_r + aa * (p_im - pcc)
+                q = (-1.0 + math.sqrt(1.0 + 4.0 * aa * cl * abs(bb))) / (2.0 * aa * cl)
+                mdot_r = q if bb >= 0.0 else -q
+                dmi = mdot_r * dt
+            else:
                 dmi = flow_between(ai, p_im, T_im, pcc, Tcc) * dt
             dmt = 0.0   # crankcase -> cylinder
             if at > 0.0:
@@ -475,6 +500,11 @@ def cycle2(P):
                 dmi = -0.4 * mcc
             y = mfr / m
             ycc = mfrcc / mcc
+            # composition of the gas leaving by the exhaust, and short-circuit share
+            if dmt > 0.0:
+                v_del += dmt * R_GAS * Tcc / p
+            displacing = v_del < pd * V
+            ye = 0.0 if displacing and mfr < 0.98 * m else y
             # crankcase
             hcc = 0.0; dmcc = 0.0; dmfrcc = 0.0
             if dmi > 0.0:
@@ -507,8 +537,8 @@ def cycle2(P):
                 dme_rest = dme
             if dme_rest > 0.0:
                 hcy -= cp * T * dme_rest
-                dmcy -= dme_rest; dmfr -= dme_rest * y
-                m_lost_c += dme_rest * y
+                dmcy -= dme_rest; dmfr -= dme_rest * ye
+                m_lost_c += dme_rest * ye
             elif dme_rest < 0.0:
                 hcy += cp * T_exs * (-dme_rest)
                 dmcy += -dme_rest
