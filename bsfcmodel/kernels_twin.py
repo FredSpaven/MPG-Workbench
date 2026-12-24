@@ -54,7 +54,13 @@ W_HBL = 86          # bleed mode: fuel head (Pa) from the float level to the low
                     #   above it the column is foam, so the full head to the jet top no longer applies
 W_ARW = 87          # CV slide bottom edge: width of the central arch (m), 0 = flat edge
 W_ARD = 88          #   and its depth (m); the lift h is measured at the top of the arch
-W_NPAR = 89
+W_NMD = 89          # stepped needle jet: depth (m) below the jet top of the metering bore; the needle
+                    #   is read there (table mode). The fuel head stays referenced to the jet top
+W_JOD = 90          # needle-jet nozzle outside diameter (m), for the proud-jet signal
+W_JPR = 91          # nozzle height above the bore floor (m); 0 = flush, no extra signal
+W_CPT = 92          # suction at the nozzle's open end, -Cp of a wall-mounted short cylinder's free end
+W_FWD = 93          # diagnostic: 1 = meter fuel on forward carb flow only (0 = |flow|, reverse flow metered again)
+W_NPAR = 94
 A_PILOT_OUT_REF = 5e-6   # pilot outlet CdA = kappa_pilot x this (m2), fitted to idle_phi in bleed mode
 
 
@@ -131,7 +137,7 @@ def needle_annulus(P, h):
         return P[W_NREF] * (slide_area(P[W_BORE], x, P[W_ARW], P[W_ARD]) + 1e-6) / a_ref
     if P[W_NMODE] > 1.5:
         # measured profile: the section at the jet top is (lift above rest + shim) below the datum
-        xs = h - P[W_HMIN] + P[W_SHIM]
+        xs = h - P[W_HMIN] + P[W_SHIM] + P[W_NMD]
         n = int(P[W_NTN])
         if xs <= P[W_NTX]:
             d = P[W_NTD]
@@ -280,18 +286,31 @@ def cycle4_twin_cv(P):
                     dpv = 0.472 * p_amb
             if dpt > 0.472 * p_amb:
                 dpt = 0.472 * p_amb
+            # needle-circuit signal. A nozzle standing proud of the floor narrows the gap
+            # locally (velocity up by A / (A - blockage)) and its open end sits in the
+            # suction of a short cylinder's free end: dp_jet = q_local (1 + |Cp|)
+            dpn = dpv
+            if cvm and P[W_JPR] > 0.0:
+                ag = slide_area(bore, h, P[W_ARW], P[W_ARD]) + 1e-9
+                ab = P[W_JOD] * min(P[W_JPR], h)
+                rb = ag / max(ag - ab, 0.3 * ag)
+                dpn = dpv * rb * rb * (1.0 + P[W_CPT])
+                if dpn > 0.472 * p_amb:
+                    dpn = 0.472 * p_amb
             # fuel
             if bld:
                 # pilot: jet + air bleed, outlet (pilot screw) area fitted at idle
                 fp, _a = bled_jet(dpt, apj, aap, kpil * A_PILOT_OUT_REF, P[W_HBL], rho_a)
                 # needle/main: main jet + air jet via emulsion holes, out through the needle annulus
-                fm, _a = bled_jet(dpv, P[W_CDJ] * P[W_AMJ], aam, P[W_CDJ] * needle_annulus(P, h), P[W_HBL], rho_a)
+                fm, _a = bled_jet(dpn, P[W_CDJ] * P[W_AMJ], aam, P[W_CDJ] * needle_annulus(P, h), P[W_HBL], rho_a)
                 fm *= P[W_MSC]
             else:
                 dpp = dpt - hfl
                 fp = kpil * apj * math.sqrt(2.0 * RHO_F * dpp) if dpp > 0.0 else 0.0
-                dmn = dpv - hfl
+                dmn = dpn - hfl
                 fm = main_cda(P, h) * math.sqrt(2.0 * RHO_F * dmn) if dmn > 0.0 else 0.0
+            if P[W_FWD] > 0.5 and mdot_c < 0.0:
+                fp = 0.0; fm = 0.0
             mf_met += (fp + fm) * dt
             mf_pil += fp * dt
             if mdot_c > 0.0:
