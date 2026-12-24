@@ -29,7 +29,9 @@ carb:
                            # -> lift starts at 0.94 kPa, full lift (22 mm, ASSUMED) at 1.18 kPa venturi depression (not yet rerun)
     lift_start_kpa: 0.35   # superseded by the spring above
     lift_full_kpa: 0.90
-    lift_min_mm: 7.0       # Dave: slide rest gap ~7 mm by eye (range 6-8); was 2.0 assumed
+    lift_min_mm: 7.0       # Dave: ~7 mm by eye, bore floor to the TOP of the slide arch (23 Dec); photos give 6-7
+    slide_arch_width_mm: 15.7   # scaled from Dave's 22 Dec photos (bore 30 and slide 16.85 as scale): 15-16.5
+    slide_arch_depth_mm: 1.5    # same photos: 1.1-2.1; flat wings sit at 7 - 1.5 = 5.5 mm. Area at rest 105 mm2 vs 125 flat
     lift_max_mm: 22.0
     tau_ms: 25.0
     pilot_jet_mm: 0.55     # Dave: 0.4-0.7 mm by eye (pilot flow factor is fitted, so the size cancels)

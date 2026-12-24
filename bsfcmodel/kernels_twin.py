@@ -52,7 +52,9 @@ W_NTD = 77          #   with the piston down (m), and the needle diameter there 
 W_NTN = 85          # number of stations used
 W_HBL = 86          # bleed mode: fuel head (Pa) from the float level to the lowest bleed hole;
                     #   above it the column is foam, so the full head to the jet top no longer applies
-W_NPAR = 87
+W_ARW = 87          # CV slide bottom edge: width of the central arch (m), 0 = flat edge
+W_ARD = 88          #   and its depth (m); the lift h is measured at the top of the arch
+W_NPAR = 89
 A_PILOT_OUT_REF = 5e-6   # pilot outlet CdA = kappa_pilot x this (m2), fitted to idle_phi in bleed mode
 
 
@@ -94,14 +96,30 @@ def seg_area(d, h):
 
 
 @njit(cache=True)
+def slide_area(d, h, w, dep):
+    """Flow area under a CV slide whose bottom edge has a central arch
+    (width w, depth dep) between flat wings. h is the gap at the top of the
+    arch, so the wings sit at h - dep. Arch taken as parabolic, area 2/3 w dep,
+    and inside the chord of the wing segment."""
+    if dep <= 0.0 or w <= 0.0:
+        return seg_area(d, h)
+    hw = h - dep
+    if hw >= 0.0:
+        return seg_area(d, hw) + 2.0 / 3.0 * w * dep
+    # wings on the floor: only the part of the arch above the floor is open
+    f = h / dep
+    return 2.0 / 3.0 * w * dep * f ** 1.5
+
+
+@njit(cache=True)
 def needle_annulus(P, h):
     """Needle-jet annulus (m2) at piston lift h (m). Mode 0 'ideal': annulus
     in proportion to the venturi area at (lift + shim), so the needle circuit
-    alone holds a constant mixture; mode 1 'profile': straight section then
+    alone holds a constant mixture (the arched-slide area when an arch is set); mode 1 'profile': straight section then
     linear taper. The shim (needle raised) adds to the lift seen by the needle."""
     x = h + P[W_SHIM] + P[W_CUT]
     if P[W_NMODE] < 0.5:
-        a_ref = seg_area(P[W_BORE], P[W_HREF]) + 1e-6
+        a_ref = slide_area(P[W_BORE], P[W_HREF], P[W_ARW], P[W_ARD]) + 1e-6
         if P[W_SHG] > 0.5:
             # shape from the ideal needle, raise from the measured taper:
             # annulus x (measured annulus at h + shim) / (measured annulus at h)
@@ -109,8 +127,8 @@ def needle_annulus(P, h):
             d2 = P[W_ND0] - P[W_NTAP] * (h + P[W_SHIM])
             a1 = P[W_NJ] * P[W_NJ] - d1 * d1
             a2 = P[W_NJ] * P[W_NJ] - d2 * d2
-            return P[W_NREF] * (seg_area(P[W_BORE], h + P[W_CUT]) + 1e-6) / a_ref * max(a2, 1e-12) / max(a1, 1e-12)
-        return P[W_NREF] * (seg_area(P[W_BORE], x) + 1e-6) / a_ref
+            return P[W_NREF] * (slide_area(P[W_BORE], h + P[W_CUT], P[W_ARW], P[W_ARD]) + 1e-6) / a_ref * max(a2, 1e-12) / max(a1, 1e-12)
+        return P[W_NREF] * (slide_area(P[W_BORE], x, P[W_ARW], P[W_ARD]) + 1e-6) / a_ref
     if P[W_NMODE] > 1.5:
         # measured profile: the section at the jet top is (lift above rest + shim) below the datum
         xs = h - P[W_HMIN] + P[W_SHIM]
@@ -230,7 +248,7 @@ def cycle4_twin_cv(P):
         pj_sum = 0.0; h_sum = 0.0; dpv_sum = 0.0
         for k in range(nsteps):
             # ---------------- carb and common pipe
-            av = cdv * (seg_area(bore, h) + 1e-6)        # venturi under the piston
+            av = cdv * (slide_area(bore, h, P[W_ARW], P[W_ARD]) + 1e-6)   # venturi under the piston
             rho_a = p_amb / (R_GAS * T_im) if mdot_c >= 0.0 else p_j / (R_GAS * T_j)
             cg = (1.0 / (av * av) + 1.0 / (a_thr * a_thr)) / (2.0 * rho_a) + kc / (2.0 * rho_a * Ac * Ac)
             aa = dt * Ac / max(Lc, 0.02)
