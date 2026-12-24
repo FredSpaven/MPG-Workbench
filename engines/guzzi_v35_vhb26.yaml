@@ -21,15 +21,28 @@ valves:
 head_area_factor: 1.15
 wall_T_K: 450
 intake_heating_K: 20
-combustion: {burn_deg: 45, wiebe_a: 5.0, wiebe_m: 2.0, ca50_atdc: 8}
+combustion:
+  burn_deg: 45
+  wiebe_a: 5.0
+  wiebe_m: 2.0
+  ca50_atdc: 8           # best phasing
+  spark:                 # bob weights only, no vacuum advance
+    static_deg: 10       # V35 II workshop manual
+    auto_deg: 25         # V35 II workshop manual, +-2
+    start_rpm: 2000      # ASSUMED
+    full_rpm: 5250       # Mk1 manual: 34 deg at 5,000-5,500; Mk2 curve not found
+    span_deg: 43         # ASSUMED spark to 50% burnt at 8,100 rpm, full load (35 deg advance then gives best phasing)
+    light_load_deg: 12   # ASSUMED extra at no load
+    full_imep_bar: 10    # model full-throttle IMEP, about 10 bar
+    latest_ca50: 30      # ASSUMED limit
 friction:                # Sandoval-Heywood component model (Dave chose it, 2026-12-16); bsfcmodel/friction.py
   model: sandoval_heywood
   visc_ratio: 1.99       # 20W-50 at 95 C over the reference 10W-30 at 90 C; used only when the thermal model is off
-  geometry:              # ASSUMED journal sizes as bore fractions (Sandoval defaults); V35 figures welcome
-    main_d: 44.0         # mm
+  geometry:              # journal diameters from the V35 II workshop manual; lengths ASSUMED (bore fractions)
+    main_d: 37.5         # mm, mean of 35 (timing side) and 40 (flywheel side)
     main_l: 16.5
     n_main: 2
-    rod_d: 39.0
+    rod_d: 35.0          # crankpin
     rod_l: 14.5
     n_rod_bearings: 2
     cam_bearings: 2      # single central camshaft (pushrod V-twin)

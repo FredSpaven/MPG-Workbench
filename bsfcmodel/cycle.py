@@ -205,7 +205,7 @@ def run_cycle(fmap, veh, trace, shift_rpm=None, launch_rpm=None, margin=0.85,
                 continue
             fw = wheel_force(g)
             pw = fw * vi
-            p_eng = pw / veh.eta if pw > 0 else pw * veh.eta
+            p_eng = veh.engine_power(pw, vi, g)
             tq = p_eng / (n * 2 * math.pi / 60)
             if tq <= margin * fmap.max_torque(n) or g == 1:
                 chosen = (g, n, tq, p_eng); break
@@ -223,7 +223,7 @@ def run_cycle(fmap, veh, trace, shift_rpm=None, launch_rpm=None, margin=0.85,
                 if best is None or f_av > best[0]:
                     fw = wheel_force(g)
                     pw = fw * vi
-                    p_eng = pw / veh.eta if pw > 0 else pw * veh.eta
+                    p_eng = veh.engine_power(pw, vi, g)
                     best = (f_av, (g, n, p_eng / (n * 2 * math.pi / 60), p_eng))
             if best:
                 chosen = best[1]
@@ -232,7 +232,7 @@ def run_cycle(fmap, veh, trace, shift_rpm=None, launch_rpm=None, margin=0.85,
             n = max(veh.rpm(vi, 1), launch_rpm)
             fw = wheel_force(1, slipping=True)
             # clutch passes torque, not power: engine torque = wheel torque / ratio
-            tq = fw * veh.circ / (2 * math.pi) / veh.ratios[0] / (veh.eta if fw > 0 else 1 / veh.eta)
+            tq = veh.engine_power(fw * vi, vi, 1) / (veh.rpm(vi, 1) * 2 * math.pi / 60)
             chosen = (1, n, tq, tq * n * 2 * math.pi / 60)
         g, n, tq, p_eng = chosen
         if tq > fmap.max_torque(n):
@@ -360,8 +360,11 @@ def cycle_warmup(engine, veh, thermal, trace, weights, fmap, grades=None, n_step
     weight = weights or {p: float(len(tr)) for p, tr in trace.items()}
     v_mean = sum(weight[p] * float(np.mean(tr)) for p, tr in trace.items()) / sum(weight.values()) / 3.6
     t_trip = 1000.0 * (trip_km or w["trip_km"]) / v_mean
+    dl = veh.driveline
     parts = {}
     for p, tr in trace.items():
+        if dl:
+            dl.set_state(amb)          # steady state with warm gear cases
         gr = None if grades is None else grades[p]
         ua = float(np.mean([thermal.ua(x / 3.6) for x in tr]))
         metal = 100.0
@@ -378,14 +381,20 @@ def cycle_warmup(engine, veh, thermal, trace, weights, fmap, grades=None, n_step
         if warm:
             ts = (np.arange(n_steps) + 0.5) / n_steps * t_trip
             oils = [amb + (steady - amb) * thermal.warm_share(t) for t in ts]
-            l100 = float(np.mean([run_cycle(fmap.with_oil(engine, thermal, T), veh, tr, grade=gr, **kw)["l100km"]
-                                  for T in oils]))
+            ls = []
+            for t, T in zip(ts, oils):
+                if dl:
+                    dl.set_state(amb, t)
+                ls.append(run_cycle(fmap.with_oil(engine, thermal, T), veh, tr, grade=gr, **kw)["l100km"])
+            l100 = float(np.mean(ls))
             oil_mean = float(np.mean(oils))
             # choke: extra fuel fading linearly to zero over choke_min
             l100 *= 1.0 + 0.5 * w["choke_fuel"] * min(60.0 * w["choke_min"] / t_trip, 1.0)
         l100 *= 1.0 + c["transient_fuel"]
         parts[p] = dict(r, l100km=l100, mpg=_mpg(l100), l100km_warm=l_warm, metal_C=float(metal),
                         oil_C=float(steady), oil_mean_C=oil_mean, trip_min=t_trip / 60.0)
+    if dl:
+        dl.set_state(amb)
     return _combine(parts, weights)
 
 

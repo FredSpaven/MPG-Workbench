@@ -3,7 +3,31 @@ mass_kg: 182          # wet (moto-data)
 rider_kg: 85          # ASSUMED
 cda_m2: 0.50          # ASSUMED: unfaired bike, upright rider
 crr: 0.018            # ASSUMED
-drivetrain_eff: 0.90  # gear primary, gearbox, shaft and bevel (ASSUMED)
+drivetrain_eff: 0.90  # old flat figure (ASSUMED); used only if the driveline block is removed
+driveline:            # gearbox and bevel losses (bsfcmodel/driveline.py). No loss measured on this bike.
+  ref_ambient_C: 15   # ASSUMED: Dave gave 40 C cases "normally", ambient not stated
+  film_min_C: 10      # ASSUMED: oil films no colder than this
+  mesh_exp: 0.05      # thinner oil, slightly more tooth friction (ISO/TR 14179-2)
+  drag_scale: 1.0     # one knob for the drag estimate; plausible 0.5 to 2 (oil level alone can triple bearing drag, Schaeffler)
+  oils:               # cSt at 40 and 100 C, maker's datasheets
+    80W-90: [139, 14.5]    # Mobilube HD Plus
+    85W-140: [333, 25.4]   # Mobilube HD Plus
+    75W-90: [102, 15.1]    # Mobilube 1 SHC
+  gearbox:
+    oil: 80W-90       # manual: Agip Rotra MP 80W-90, 0.9 l. What is in it now is UNKNOWN
+    ref_oil: 80W-90   # the oil the drag figures below were worked out for
+    case_C: 40        # Dave, 2026-12-23
+    tau_min: 17       # ASSUMED: about 14 kJ/K over 14 W/K
+    load_loss: 0.025  # ASSUMED two meshes and loaded bearings; plausible 0.015-0.04 (Dudley: 2% for a single reduction, 3% for two)
+    clutch_shaft: [0.12, 0.41]     # N m at 2,500 rpm, viscous share (studies/driveline_drag_basis.py)
+    box_shaft_each: [0.13, 0.72]   # each of the two shafts
+  bevel:
+    oil: 85W-140      # manual: Agip Rotra MP 85W-140, 0.16 l + 10 ml molybdenum additive. In it now: UNKNOWN
+    ref_oil: 85W-140
+    case_C: 40        # Dave, 2026-12-23
+    tau_min: 12       # ASSUMED: about 5 kJ/K over 7 W/K
+    load_loss: 0.02   # ASSUMED spiral bevel; plausible 0.01-0.03 (Dudley: about 2%)
+    pinion_shaft: [0.46, 0.75]     # whole bevel box, at the pinion
 tyre_circ_m: 1.94     # 100/90-18 rear (ultimatespecs, V35 II), loaded rolling circumference (calculated); Dave's actual tyre to confirm
 primary: 1.846        # 13/24 gearbox input pair (Mk1 workshop manual, via earlier thread; not re-checked). Model variants differ here, not in the bevel (Dave)
 gearbox: [2.727, 1.733, 1.277, 1.045, 0.909]   # Mk1 manual; Mk2 to confirm from manual (Fri 18 Dec)

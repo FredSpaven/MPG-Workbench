@@ -25,7 +25,7 @@ from numba import njit
 
 # Compiled code is cached per file and includes eta_comb from kernels.py, so
 # change this number whenever eta_comb changes, or an old cache stays in use.
-KERNEL_REV = 2   # 2: oxygen-limited heat release when rich (2026-12-23)
+KERNEL_REV = 3   # 3: rich release matched to equilibrium-cycle work per kg of air (2026-12-23)
 
 from .kernels import (R_GAS, LHV, AFR_ST, gamma_of, orifice, piston_x, lift_profile,
                       eta_comb, woschni_h, RHO_F, CHOKE_K)

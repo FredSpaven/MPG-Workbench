@@ -141,7 +141,7 @@ def main():
         ("Friction: Sandoval-Heywood, 20W-50", dict(d=dd(friction=sh50))),
         ("Friction: Chen-Flynn x1.3", dict(d=dd(calibration__fric_scale=1.3))),
         ("Heat transfer x1.3", dict(d=dd(calibration__cht=1.3))),
-        ("Drivetrain efficiency 0.90 -> 0.85", dict(b=dict(B0, drivetrain_eff=0.85))),
+        ("Transmission loss: flat 15%", dict(b=dict(B0, driveline=None, drivetrain_eff=0.85))),
         ("Road load: CdA 0.50 -> 0.60", dict(b=dict(B0, cda_m2=0.60))),
         ("Road load: Crr 0.018 -> 0.022", dict(b=dict(B0, crr=0.022))),
     ]

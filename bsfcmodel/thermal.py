@@ -25,6 +25,7 @@ import copy
 import math
 import numpy as np
 
+from .oil import walther
 from .vehicle import G, KM_PER_MILE
 
 DEFAULTS = dict(
@@ -41,15 +42,6 @@ DEFAULTS = dict(
     transient_fuel=0.0,           # flat extra fuel share in drive cycles for carb and engine transients
     design=dict(ambient_C=40.0, grade=0.08, extra_kg=85.0, speed_kmh=60.0, gear=3),
 )
-
-
-def walther(nu40, nu100):
-    """ASTM D341 fit: log10(log10(nu + 0.7)) = A - B log10(T_K)."""
-    t1, t2 = math.log10(313.15), math.log10(373.15)
-    y1, y2 = math.log10(math.log10(nu40 + 0.7)), math.log10(math.log10(nu100 + 0.7))
-    B = (y1 - y2) / (t2 - t1)
-    A = y1 + B * t1
-    return lambda T_C: 10 ** (10 ** (A - B * math.log10(T_C + 273.15))) - 0.7
 
 
 class Thermal:
@@ -111,7 +103,7 @@ class Thermal:
         rho = 101325.0 / (287.0 * (273.15 + dc["ambient_C"]))
         f = m * G * (veh.crr * math.cos(th) + math.sin(th)) + 0.5 * rho * veh.cda * v * v
         n = veh.rpm(v, dc["gear"])
-        tq = f * v / veh.eta / (n * 2 * math.pi / 60.0)
+        tq = veh.engine_power(f * v, v, dc["gear"]) / (n * 2 * math.pi / 60.0)
         return v, n, tq
 
     def size(self, engine, veh):

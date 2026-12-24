@@ -89,7 +89,7 @@ def calibrate_all(e, veh=None, anchor_mph=50, n_rounds=2, verbose=False):
         v = anchor_mph * KM_PER_MILE / 3.6
         g = veh.cruise_gear(e, anchor_mph)
         c_rpm = veh.rpm(v, g)
-        c_tq = veh.road_power(v) / veh.eta / (c_rpm * 2 * math.pi / 60.0)
+        c_tq = veh.engine_power(veh.road_power(v), v, g) / (c_rpm * 2 * math.pi / 60.0)
     out = {}
     n_rounds = d.get("calibration_rounds", n_rounds)
     for _ in range(n_rounds):
@@ -108,3 +108,5 @@ def calibrate_all(e, veh=None, anchor_mph=50, n_rounds=2, verbose=False):
 def sync_ambient(e, veh):
     """Drag uses the same air density as the engine's ambient."""
     veh.rho_air = e.p_amb / (287.0 * e.t_amb)
+    if veh.driveline:
+        veh.driveline.set_state(e.t_amb - 273.15)

@@ -46,7 +46,7 @@ def road_load(e, v):
     pts = []
     for n in range(2000, 7001, 250):
         vel = n / 60.0 / v.ratios[-1] * v.circ
-        tq = v.road_power(vel) / v.eta / (n * 2 * math.pi / 60.0)
+        tq = v.engine_power(v.road_power(vel), vel, len(v.ratios)) / (n * 2 * math.pi / 60.0)
         r = e.solve_slide(n, tq)
         pts.append((n, e.slide, vel * 3.6 / KM_PER_MILE, tq))
     return pts

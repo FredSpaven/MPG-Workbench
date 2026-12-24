@@ -36,25 +36,36 @@ MAPS = None
 
 # the middle case: oil film, warm-up, road load as in the engine and bike files
 NOM = dict(phi=1.2, flat=0, gas="base", fric=1.0, oil_plus=0.0, tau=8.5, trip=29.0, choke=3.0, amb=15.0,
-           cda=0.50, crr=0.018, mass=267.0, eta=0.90, cycle="WMTC 3-2", margin=0.85, floor=2500,
+           cda=0.50, crr=0.018, mass=267.0, cycle="WMTC 3-2", margin=0.85, floor=2500,
            D=43.0, E=12.0, adv0=2000.0, adv1=5250.0, spark="stock", grade="20W-50",
-           primary=P_V35, film=25.0, ua=1.0, speed=1.0, valves=None)
+           primary=P_V35, film=25.0, ua=1.0, speed=1.0, valves=None,
+           # gearbox and bevel: load losses, drag multiplier, warm-up multiplier, ambient at which
+           # the cases reach 40 C, coldest film, tooth-friction exponent, oils; flat = old constant loss
+           load_g=0.025, load_b=0.02, drag=1.0, gtau=1.0, case_amb=15.0, gfilm=10.0, mesh=0.05,
+           oil_g="80W-90", oil_b="85W-140", heat_g=1.0, heat_b=1.0, flat_eta=None)
 # sizes: (low, middle, high) of what the change could achieve; ASSUMED unless noted
 CANDS = {
     "Ignition with load sensing":      ("spark_fix", (0.5, 0.8, 1.0)),   # share of the timing error removed
     "Faster centrifugal curve":        ("recurve", (3500, 3000, 2500)),  # rpm at which all 25 deg is in
     "V50 primary gears (12% taller)":  ("primary", (P_V50,) * 3),
-    "Leaner mixture":                  ("lean", (0.03, 0.05, 0.10)),
+    "Leaner mixture":                  ("lean", (0.05,) * 3),
     "Less drag (top box off)":         ("cda", (0.03, 0.06, 0.10)),
     "Blank off some cooling fins":     ("ua", (0.15, 0.25, 0.40)),
     "Choke off in half the time":      ("choke", (0.5,) * 3),
     "Thinner oil (10W-40)":            ("grade", ("10W-40",) * 3),
+    "75W-90 in gearbox and bevel":     ("gear_oils", (("75W-90", "75W-90"),) * 3),
+    "75W-90 in gearbox only":          ("gear_oils", (("75W-90", None),) * 3),
+    "75W-90 in bevel only":            ("gear_oils", ((None, "75W-90"),) * 3),
+    "80W-90 in bevel only":            ("gear_oils", ((None, "80W-90"),) * 3),
     "Tyre pressures up":               ("crr", (0.03, 0.056, 0.10)),     # 1.4% per psi (TRB SR 286): 2, 4, 7 psi
     "10 kg off":                       ("mass", (5, 10, 15)),
     "Inlet closes 15 deg earlier":     ("valves", ("ic35",) * 3),
     "Inlet closes 15 deg later":       ("valves", ("ic65",) * 3),
     "Overlap cut by 20 deg":           ("valves", ("ovl",) * 3),
     "Exhaust opens 10 deg later":      ("valves", ("eo43",) * 3),
+    "Cheap changes together":          ("bundle", (("Thinner oil (10W-40)", "Less drag (top box off)", "Tyre pressures up",
+                                                   "Choke off in half the time", "Faster centrifugal curve",
+                                                   "75W-90 in gearbox only"),) * 3),   # each at its middle size
     "Reference: ride 7% slower":       ("speed", (0.93,) * 3),
     "Reference: change up at 3,000":   ("floor", (3000,) * 3),
     "Reference: change up at 3,500":   ("floor", (3500,) * 3),
@@ -70,6 +81,14 @@ def apply(w, name, size):
     elif kind in ("cda", "crr"): w[kind] *= 1 - size
     elif kind == "ua": w["ua"] = 1 - size
     elif kind == "choke": w["choke"] *= size
+    elif kind == "bundle":
+        for c in size: w = apply(w, c, CANDS[c][1][1])
+    elif kind == "gear_oils":
+        # less drag also means less heat, so the cases run a little cooler and
+        # give some of the gain back (up to 15% of the rise if all their heat is their own)
+        new = (size[0] or w["oil_g"], size[1] or w["oil_b"])
+        w["heat_g"], w["heat_b"] = (0.85 if a != b else 1.0 for a, b in zip(new, (w["oil_g"], w["oil_b"])))
+        w["oil_g"], w["oil_b"] = new
     elif kind == "mass": w["mass"] -= size
     elif kind == "brake": w["crr"] += size / (w["mass"] * 9.81)
     else: w[kind] = size
@@ -100,7 +119,7 @@ def fuel_map(w):
     # combustion phasing: change in IMEP and wall heat relative to 8 deg, from the base engine
     n = ref.rpms[:, None]
     adv = 10.0 + 25.0 * np.clip((n - w["adv0"]) / max(w["adv1"] - w["adv0"], 1.0), 0.0, 1.0)
-    load = np.clip(fl["imep"] / fl["imep"].max(1, keepdims=True), 0.0, 1.0)
+    load = np.clip(fl["imep"] / 10e5, 0.0, 1.0)
     ca = np.clip(w["D"] * (n / 8100.0) ** 0.2 + w["E"] * (1 - load) - adv, 8.0, 30.0)
     if w["spark"] != "stock":
         ca = 8.0 + (ca - 8.0) * (1 - w["spark"])
@@ -118,18 +137,24 @@ def fuel_map(w):
     tr = np.clip(w["phi"] / 1.10 * (1 - w.get("lean", 0.0)), TRIMS[0], TRIMS[-1])
     i = min(max(int(np.searchsorted(TRIMS, tr)) - 1, 0), len(TRIMS) - 2)
     y = (tr - TRIMS[i]) / (TRIMS[i + 1] - TRIMS[i])
-    a, b = MAPS["base", TRIMS[i]].idle_sweep, MAPS["base", TRIMS[i + 1]].idle_sweep
+    # idle keeps the static advance whatever the ignition: CA50 about 30 deg
+    a, b = MAPS["ca30", TRIMS[i]].idle_sweep, MAPS["ca30", TRIMS[i + 1]].idle_sweep
     m.idle_sweep = [{f: p[f] + y * (q[f] - p[f]) for f in SWEEP} for p, q in zip(a, b)]
     return m
 
 
 def mpg(w, n_steps=5, detail=False):
     d = load("guzzi_v35_cvk30.yaml")
-    # crank journals from the V35 II manual (mains 35 and 40, crankpin 35 mm), not the bore fractions in the engine file
-    d["friction"]["geometry"].update(main_d=37.5, rod_d=35.0)
     e = make_engine(d); e.cal["fric_scale"] = w["fric"]
     b = load_yaml(os.path.join(ROOT, "engines/bike_guzzi_v35.yaml"))
-    b.update(mass_kg=w["mass"] - 85, rider_kg=85, cda_m2=w["cda"], crr=w["crr"], drivetrain_eff=w["eta"], primary=w["primary"])
+    b.update(mass_kg=w["mass"] - 85, rider_kg=85, cda_m2=w["cda"], crr=w["crr"], primary=w["primary"])
+    if w["flat_eta"]:
+        b.update(driveline=None, drivetrain_eff=w["flat_eta"])
+    else:
+        dl = b["driveline"]; dl.update(drag_scale=w["drag"], film_min_C=w["gfilm"], mesh_exp=w["mesh"], ref_ambient_C=w["case_amb"])
+        for x, k in (("gearbox", "g"), ("bevel", "b")):
+            y = dl[x]; y["load_loss"] = w["load_" + k]; y["tau_min"] *= w["gtau"]; y["oil"] = w["oil_" + k]
+            y["case_C"] = w["case_amb"] + (y["case_C"] - w["case_amb"]) * w["heat_" + k]
     v = Vehicle(b)
     e.t_amb = 273.15 + w["amb"]; sync_ambient(e, v)
     c = copy.deepcopy(d["cooling"]); c["nu40_cSt"], c["nu100_cSt"] = OILS[w["grade"]]
@@ -156,7 +181,10 @@ def draw(rng):
     return dict(NOM, phi=u(1.05, 1.35), flat=int(rng.integers(2)), gas=str(rng.choice(["base", "cht", "cd"])),
                 fric=u(0.6, 1.2), oil_plus=u(0, 20), tau=u(5, 12), trip=math.exp(u(math.log(8), math.log(80))),
                 choke=u(1, 6), film=u(25, 50), amb=u(5, 22), cda=u(0.40, 0.60), crr=u(0.012, 0.024), mass=u(255, 290),
-                eta=u(0.85, 0.93), cycle=str(rng.choice(["WMTC 3-2", "rural", "WLTC 3b", "UDDS", "steady 50"])),
+                load_g=u(0.015, 0.04), load_b=u(0.01, 0.03), drag=math.exp(u(math.log(0.5), math.log(2))),
+                gtau=math.exp(u(math.log(0.5), math.log(2))), case_amb=u(5, 22), gfilm=u(0, 20), mesh=u(0.05, 0.22),
+                oil_b=str(rng.choice(["85W-140", "80W-90"])),
+                cycle=str(rng.choice(["WMTC 3-2", "rural", "WLTC 3b", "UDDS", "steady 50"])),
                 margin=u(0.6, 0.85), D=u(37, 47), E=u(0, 20), adv0=u(1500, 2500), adv1=u(4500, 5500),
                 grade=str(rng.choice(["20W-50", "10W-50"])))
 
@@ -199,12 +227,17 @@ def nominal(ch):
 CASES = {"middle case": {}, "10% rich": dict(phi=1.1), "30% rich": dict(phi=1.3), "uniform mixture": dict(flat=1),
          "friction -40%": dict(fric=0.6), "breathing up": dict(gas="cd"), "wall heat +30%": dict(gas="cht"),
          "oil 15 C hotter": dict(oil_plus=15.0), "5 C air": dict(amb=5.0), "20 C air": dict(amb=20.0),
-         "trip 10 km": dict(trip=10.0), "trip 80 km": dict(trip=80.0), "warm-up 5 min": dict(tau=5.0),
+         "trip 10 km": dict(trip=10.0), "trip 10 km, 5 C air": dict(trip=10.0, amb=5.0), "trip 80 km": dict(trip=80.0), "warm-up 5 min": dict(tau=5.0),
          "oil film above 40 C": dict(film=40.0),
          "CdA 0.40": dict(cda=0.40), "CdA 0.60": dict(cda=0.60), "rural only": dict(cycle="rural"),
          "town (UDDS)": dict(cycle="UDDS"), "WLTC": dict(cycle="WLTC 3b"),
          "steady 30 mph": dict(cycle="steady 30"), "steady 50 mph": dict(cycle="steady 50"), "steady 60 mph": dict(cycle="steady 60"), "burn suits stock spark": dict(E=0.0, D=39.0),
-         "slow light-load burn": dict(E=20.0), "10W-50 oil now": dict(grade="10W-50")}
+         "slow light-load burn": dict(E=20.0), "10W-50 oil now": dict(grade="10W-50"),
+         "old flat 10% loss": dict(flat_eta=0.90), "gear drag halved": dict(drag=0.5), "gear drag doubled": dict(drag=2.0),
+         "gear load loss low": dict(load_g=0.015, load_b=0.01), "gear load loss high": dict(load_g=0.04, load_b=0.03),
+         "cases 40 C at 9 C air": dict(case_amb=9.0), "cases 40 C at 22 C air": dict(case_amb=22.0),
+         "gear warm-up twice as slow": dict(gtau=2.0), "tooth friction rises more with thin oil": dict(mesh=0.22),
+         "80W-90 in bevel now": dict(oil_b="80W-90")}
 
 if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 200

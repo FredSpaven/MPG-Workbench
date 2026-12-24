@@ -64,12 +64,17 @@ def lift_profile(theta, t_open, dur, lmax):
 
 @njit(cache=True)
 def eta_comb(phi):
-    # 0.96 includes crevice and blow-by losses. Rich: the oxygen runs out and
-    # CO and H2 leave unburnt. 1 - 1.30 (1 - 1/phi) fits a water-gas balance
-    # (K = 3.5, CH1.87 petrol) to within 0.005 for phi 1.0 to 1.5
+    # Share of the fuel's heat that does work. 0.96 includes crevice and
+    # blow-by losses. Rich: CO and H2 leave unburnt, but the extra gas they
+    # make still pushes the piston, so work per kg of air falls less than heat
+    # does (1.5% against 6% from phi 1.0 to 1.2). x-polynomial = work per kg of
+    # air relative to phi 1, fitted to an equilibrium fuel-air cycle (Cantera,
+    # isooctane, CR 10.5, 0.5 and 0.95 bar, 15% wall loss) to 0.4% for phi 1.0
+    # to 1.4. Until 23 Dec 2026 this was the heat share, 1 - 1.30 (1 - 1/phi).
     if phi <= 1.0:
         return 0.96
-    return 0.96 * max(1.0 - 1.30 * (1.0 - 1.0 / phi), 0.3)
+    x = phi - 1.0
+    return 0.96 * max(1.0 - 0.042 * x - 0.165 * x * x, 0.3) / phi
 
 
 @njit(cache=True)

@@ -23,6 +23,7 @@ JETS = ("main_scale", "needle_ann_ref_mm2", "kappa_pilot")
 def job(a):
     name, trim, jets, ua0, frac = a
     x = VARIANTS[name]; d = load("guzzi_v35_cvk30.yaml")
+    d["combustion"].pop("spark", None)            # phasing is set per map here; the study applies the spark curve
     d["valves"].update(x.get("valves", {}))
     if "ca50" in x: d["combustion"]["ca50_atdc"] = x["ca50"]
     e = make_engine(d); v = Vehicle(load_yaml(os.path.join(ROOT, "engines/bike_guzzi_v35.yaml")))
