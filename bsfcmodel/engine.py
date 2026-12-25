@@ -156,7 +156,13 @@ class Engine:
         P[K.T_SC] = pt.get("short_circuit", 0.20)
         # the inlet port can never flow more than the carb throat
         P[K.T_AIMAX] = 1.2 * self.carb.area
-        P[K.T_DTH] = 0.25; P[K.T_NCYC] = 8; P[K.T_TEX] = 750.0
+        P[K.T_PD] = pt.get("displacement_frac", 0.0)
+        it = d.get("intake")
+        if it:
+            P[K.T_RLEN] = it["runner_len_mm"] / 1000
+            P[K.T_RAREA] = math.pi / 4 * (it["runner_d_mm"] / 1000) ** 2
+            P[K.T_RK] = it.get("loss_k", 1.0)
+        P[K.T_DTH] = 0.25; P[K.T_NCYC] = 12; P[K.T_TEX] = 750.0
         return P
 
     def _run(self, rpm, p_im, phi, p_ex):

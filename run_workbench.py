@@ -51,7 +51,7 @@ def main(argv):
                   f"({'ok' if c['power_fit_ok'] else 'OUT OF RANGE'})")
         print(f"Carb anchors (assumed): idle phi {c['idle_phi']:.2f}, 50 mph cruise phi {c['cruise_phi']:.2f}, "
               f"WOT phi {c['wot_phi']:.2f}")
-    elif tgt:
+    elif tgt and e.d.get("calibrate_power", True):
         ok, x = e.calibrate(tgt["power_kw"], tgt["rpm"])
         print(f"Calibrated to {tgt['power_kw']} kW @ {tgt['rpm']} rpm: cht = {x:.3f} ({'ok' if ok else 'OUT OF RANGE'})")
     th = None

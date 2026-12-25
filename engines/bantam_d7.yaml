@@ -6,22 +6,26 @@ stroke_mm: 58.0
 rod_mm: 110.0            # ASSUMED
 cr: 7.4                  # factory manual
 rated_rpm: 5000
-ports:                   # ALL ASSUMED: typical mild road two-stroke, no published stock figures found
-  exhaust_open_atdc: 100 # exhaust duration 160 deg
-  transfer_open_atdc: 122 # transfer duration 116 deg
-  inlet_half_dur: 62     # inlet duration 124 deg, piston port
-  exhaust_width_frac: 0.55
+ports:
+  exhaust_open_atdc: 110  # 140 deg duration (jc2, trialscentral.com topic 55067, "not 100% sure")
+  transfer_open_atdc: 120 # 120 deg duration (same post)
+  inlet_half_dur: 60      # 120 deg duration (same post; 130 for the D14)
+  exhaust_width_frac: 0.55  # widths, inlet height, crankcase ratio and flow coefficient ALL ASSUMED: measure
   transfer_width_frac: 0.75
   inlet_width_frac: 0.50
   inlet_height_mm: 22
-  crankcase_cr: 1.35
-  cd_port: 0.65
-  short_circuit: 0.20
+  crankcase_cr: 1.40
+  cd_port: 0.75
+  displacement_frac: 0.4  # ASSUMED scavenging: share of the cylinder filled before fresh charge starts to leave
+  short_circuit: 0.20     # share lost straight to the exhaust: ~20% (Scavenging the two stroke engine, academia.edu 56860646)
 head_area_factor: 1.2
 wall_T_K: 480
 intake_heating_K: 25
 combustion: {burn_deg: 55, wiebe_a: 5.0, wiebe_m: 2.0, ca50_atdc: 10}
 friction: {A: 0.25, B: 0.004, C: 0.04, Q: 0.0}
-exhaust: {dp_rated_bar: 0.08}
+exhaust: {dp_rated_bar: 0.08}   # standard silencer; no pressure-wave effects modelled
+intake: {runner_len_mm: 110, runner_d_mm: 22.2, loss_k: 1.0}   # carb mouth to piston port, length ASSUMED
 carb: {type: amal_monobloc, bore_mm: 22.2, n_cyl_fed: 1, duty: 0.35}
+# Not fitted: no knob reaches this figure within believable limits, so the shortfall is reported
 target: {power_kw: 5.52, rpm: 5000, note: "7.4 bhp (Wikipedia); 5000 rpm ASSUMED"}
+calibrate_power: false
