@@ -1,0 +1,8 @@
+name: "BSA Bantam D7, trail gearing"
+mass_kg: 102          # 224 lb (Cyber Motorcycle, 1964 specifications)
+rider_kg: 85          # ASSUMED, as for the Guzzi
+cda_m2: 0.50          # ASSUMED, as for the Guzzi
+crr: 0.018            # ASSUMED road surface
+drivetrain_eff: 0.90  # ASSUMED: two chains and gearbox
+tyre_circ_m: 1.86     # 3.00-18, calculated
+overall_ratios: [23.47, 12.60, 7.50]   # D7 Trail Bronc (Cyber Motorcycle, 1964). Dave's own gearing to come

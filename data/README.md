@@ -4,6 +4,10 @@ Source: Commission Delegated Regulation (EU) No 134/2014, Annex II Appendix 6, T
 Text taken from github.com/legalize-dev/legalize-eu (eu/d0/32014R0134.md) and parsed with parse_wmtc.py.
 Distances 4.07 / 9.11 / 15.74 km; maxima 60.0 / 94.9 / 125.3 km/h. Weighting for class 3: 0.25 / 0.50 / 0.25.
 
+wmtc_class2-1.csv: the same test for bikes under 115 km/h (71 mph), or class 1 part 1 for bikes under 150 cc and
+100 km/h. Same source, Tables Ap6-3 to Ap6-6 (part 1) and Ap6-11 to Ap6-14 (part 2, reduced speed); weighting 0.30 / 0.70.
+Written by: parse_wmtc.py 32014R0134.md wmtc_class2-1.csv 2-1
+
 Comparison cycles (written by make_cycles.py; checked against published distance and maximum speed):
 - wltc_class3b.csv: WLTC class 3b (UN GTR 15), from the European Commission JRC `wltp` package 0.1.2a0 on PyPI
   (wltp/cycles/class3.py, class_data_b; checksum 83758.6 matches). Parts low/medium/high/extra-high.

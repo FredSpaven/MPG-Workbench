@@ -1,0 +1,29 @@
+# Stand-in until Dave identifies his Yamaha engine.
+name: "Yamaha YBR125 (stand-in)"
+cycle: 4s
+n_cyl: 1
+bore_mm: 54.0            # 2005 YBR125ED service manual
+stroke_mm: 54.0          # same
+rod_mm: 100.0            # ASSUMED
+cr: 10.0                 # service manual
+rated_rpm: 7800
+valves:                  # ALL ASSUMED: typical two-valve OHC 125
+  inlet_d_mm: 26.0
+  exhaust_d_mm: 22.0
+  inlet_lift_mm: 6.5
+  exhaust_lift_mm: 6.0
+  io_btdc: 25
+  ic_abdc: 55
+  eo_bbdc: 55
+  ec_atdc: 25
+  cd_inlet: 0.65
+  cd_exhaust: 0.70
+head_area_factor: 1.15
+wall_T_K: 450
+intake_heating_K: 20
+combustion: {burn_deg: 45, wiebe_a: 5.0, wiebe_m: 2.0, ca50_atdc: 8}
+friction: {A: 0.30, B: 0.006, C: 0.05, Q: 0.001}   # ASSUMED, same as the C10
+exhaust: {dp_rated_bar: 0.08}
+intake: {runner_len_mm: 200, runner_d_mm: 22, loss_k: 1.0}   # ASSUMED
+carb: {type: mikuni_vm, bore_mm: 22, n_cyl_fed: 1, duty: 0.35}   # VM22SH, service manual
+target: {power_kw: 7.4, rpm: 7800, note: "Yamaha, YBR125G"}

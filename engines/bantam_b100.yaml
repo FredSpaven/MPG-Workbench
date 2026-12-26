@@ -1,0 +1,6 @@
+# Bantam bottom end with a Suzuki B100 cylinder (Dave, 24 Dec 2026).
+base: bantam_d7.yaml
+name: "Bantam bottom end, Suzuki B100 cylinder"
+bore_mm: 52.0            # NOT SOURCED: inferred from 118 cc on a 56 mm stroke; measure
+ports:                   # Suzuki timings NOT KNOWN: standard Bantam timings used
+  crankcase_cr: 1.286    # same crankcase volume as the 175 at 1.40, less swept volume
