@@ -33,6 +33,8 @@ WMTC_WEIGHTS = {1: 0.25, 2: 0.50, 3: 0.25}   # class 3 weighting, Reg. (EU) 134/
 CYCLES = {
     "WMTC 3-2":  dict(file="wmtc_class3-2.csv", weights=WMTC_WEIGHTS,
                       note="motorcycle type approval, Reg. (EU) 134/2014"),
+    "WMTC 2-1":  dict(file="wmtc_class2-1.csv", weights={1: 0.30, 2: 0.70},
+                      note="same test for bikes under 115 km/h, Reg. (EU) 134/2014 eq. 2-53"),
     "WLTC 3b":   dict(file="wltc_class3b.csv", weights=None,
                       note="WLTP car cycle, UN GTR 15 (via JRC wltp package)"),
     "ECE-15 x4": dict(file="ece15x4.csv", weights=None,
